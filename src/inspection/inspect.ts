@@ -2,14 +2,33 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { AppError } from '../shared/errors.js';
 import { closePage, launchChromium, openPage } from '../shared/browser.js';
+import { resolveSectionElement, sectionTargetDetails } from '../shared/section-targets.js';
 import type { InspectionResult, SectionInspection, ViewportConfig } from '../shared/types.js';
 
 const DEFAULT_VIEWPORT = { width: 360, height: 640, deviceScaleFactor: 3, isMobile: true, hasTouch: true } as const;
+// Semantic sections and explicit capture attributes are preferred. Div candidates
+// are limited to likely content containers; decorative/layout wrappers are filtered below.
+const SECTION_DISCOVERY_SELECTOR = [
+  'section',
+  'header',
+  'footer',
+  '[data-reel]',
+  '[data-section]',
+  '[data-capture]',
+  'div.section',
+  'div[class*="section" i]',
+  'div[id]',
+  'main > div',
+  'body > div',
+  'div[role="region"]',
+  'div[aria-label]',
+].join(',');
 
 export interface InspectionOptions {
   viewport?: ViewportConfig;
   screenshotPath?: string;
   selector?: string;
+  expectedFingerprint?: string;
   waitForLoader?: boolean;
 }
 
@@ -65,38 +84,40 @@ export async function inspectWebsite(url: string, outputPath?: string, options: 
     }
     await page.waitForTimeout(2500);
 
-    const inspection = await page.evaluate(() => {
-      const sections: Array<{
-        tag: string;
-        id: string | null;
-        selector: string;
-        top: number;
-        height: number;
-        width: number;
-        text: string;
-      }> = [];
-      for (const element of [...document.querySelectorAll('section, header, footer')].slice(0, 60)) {
-        const box = element.getBoundingClientRect();
-        const id = element.id || null;
-        const dataReel = element.getAttribute('data-reel');
-        const dataSection = element.getAttribute('data-section');
-        const selector = id
-          ? `#${CSS.escape(id)}`
-          : dataReel
-            ? `[data-reel="${dataReel}"]`
-            : dataSection
-              ? `[data-section="${dataSection}"]`
-              : element.tagName.toLowerCase();
-        sections.push({
-          tag: element.tagName.toLowerCase(),
-          id,
-          selector,
-          top: Math.round(box.top + window.scrollY),
-          height: Math.round(box.height),
-          width: Math.round(box.width),
-          text: (element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 120),
-        });
+    const sectionHandles = await page.$$(SECTION_DISCOVERY_SELECTOR);
+    const sections: SectionInspection[] = [];
+    let skippedShadowSections = 0;
+    for (const handle of sectionHandles) {
+      if (sections.length >= 60) {
+        await handle.dispose();
+        continue;
       }
+      try {
+        const disposition = await handle.evaluate((element) => {
+          if (element.getRootNode() !== element.ownerDocument) return 'shadow';
+          const explicit = element.matches('[data-reel],[data-section],[data-capture],div.section,div[class*="section" i],div[id],div[role="region"],div[aria-label]');
+          if (element.tagName.toLowerCase() === 'div' && !explicit && element.querySelector('section,header,footer')) return 'wrapper';
+          if (element.tagName.toLowerCase() === 'div' && !explicit && !(element.textContent ?? '').trim() && !element.querySelector('img,svg,canvas,video,picture')) return 'decorative';
+          return 'include';
+        });
+        if (disposition === 'shadow') {
+          skippedShadowSections += 1;
+          continue;
+        }
+        if (disposition === 'wrapper' || disposition === 'decorative') continue;
+        sections.push(await handle.evaluate(sectionTargetDetails));
+      } catch (error) {
+        throw new AppError(
+          'invalid_selector',
+          `Could not create a unique inspected section selector: ${error instanceof Error ? error.message : String(error)}`,
+          'Review the page structure and provide a stable capture attribute or ID.',
+        );
+      } finally {
+        await handle.dispose();
+      }
+    }
+
+    const inspection = await page.evaluate(() => {
       const images = [...document.images];
       const fixedOrSticky = [...document.querySelectorAll('body *')]
         .filter((element) => ['fixed', 'sticky'].includes(getComputedStyle(element).position))
@@ -117,7 +138,6 @@ export async function inspectWebsite(url: string, outputPath?: string, options: 
         finalUrl: location.href,
         viewport: { width: innerWidth, height: innerHeight },
         document: { scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight },
-        sections,
         fonts: {
           status: document.fonts.status,
           families: [...new Set([...document.fonts].map((font) => font.family))],
@@ -132,15 +152,15 @@ export async function inspectWebsite(url: string, outputPath?: string, options: 
       };
     });
 
+    const previewLocator = options.selector
+      ? await resolveSectionElement(page, options.selector, { expectedFingerprint: options.expectedFingerprint })
+      : undefined;
     if (options.screenshotPath) {
       await mkdir(dirname(options.screenshotPath), { recursive: true });
       try {
         if (options.selector) {
-          const locator = page.locator(options.selector).first();
-          if (await locator.count() === 0) {
-            throw new AppError('missing_selector', `Preview selector did not match: ${options.selector}`, 'Choose a section that exists on the inspected page.');
-          }
-          await locator.screenshot({ path: options.screenshotPath, type: 'png', timeout: 10_000 });
+          if (!previewLocator) throw new AppError('missing_selector', `Preview selector did not match: ${options.selector}`);
+          await previewLocator.screenshot({ path: options.screenshotPath, type: 'png', timeout: 10_000 });
         } else {
           await page.screenshot({ path: options.screenshotPath, type: 'png', fullPage: false });
         }
@@ -154,6 +174,7 @@ export async function inspectWebsite(url: string, outputPath?: string, options: 
     if (inspection.document.scrollWidth > inspection.viewport.width) warnings.push('Horizontal overflow detected; review framing before capture.');
     if (inspection.images.failed.length > 0) warnings.push(`${inspection.images.failed.length} image(s) failed to load during inspection.`);
     if (errors.length > 0) warnings.push(`${errors.length} browser/network error entr${errors.length === 1 ? 'y' : 'ies'} recorded; review before capture.`);
+    if (skippedShadowSections > 0) warnings.push(`${skippedShadowSections} shadow-DOM candidate(s) skipped because document selectors cannot reliably target them.`);
     warnings.push('Inspection detection is advisory and does not guarantee capture success.');
 
     const result: InspectionResult = {
@@ -164,7 +185,7 @@ export async function inspectWebsite(url: string, outputPath?: string, options: 
       inspectedAt: new Date().toISOString(),
       viewport: inspection.viewport,
       document: inspection.document,
-      sections: inspection.sections satisfies SectionInspection[],
+      sections,
       fonts: inspection.fonts,
       images: inspection.images,
       media: inspection.media,

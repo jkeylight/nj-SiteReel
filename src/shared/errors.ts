@@ -7,6 +7,8 @@ export type ErrorCode =
   | 'ffmpeg_unavailable'
   | 'ffprobe_unavailable'
   | 'missing_selector'
+  | 'ambiguous_selector'
+  | 'stale_selector'
   | 'invalid_selector'
   | 'unsupported_interaction'
   | 'asset_loading_failed'

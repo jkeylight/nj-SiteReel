@@ -56,7 +56,7 @@ function errorBody(error: unknown): GuiError {
 function errorStatus(error: unknown): number {
   const appError = toAppError(error);
   if (appError.code === 'not_found') return 404;
-  if (appError.code.startsWith('invalid_') || appError.code === 'missing_selector' || appError.code === 'unsupported_dimensions') return 400;
+  if (appError.code.startsWith('invalid_') || ['missing_selector', 'ambiguous_selector', 'stale_selector', 'unsupported_dimensions'].includes(appError.code)) return 400;
   if (appError.code === 'cancelled') return 409;
   return 500;
 }

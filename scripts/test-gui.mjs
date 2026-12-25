@@ -23,8 +23,8 @@ await writeFile(settingsPath, JSON.stringify({
 const target = createServer((request, response) => {
   response.writeHead(200, { 'content-type': 'text/html' });
   response.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>GUI Test Site</title></head><body>
-    <section id="hero"><h1>GUI Test Site</h1><p>Real local browser capture</p></section>
-    <section id="details" style="height:1000px"><h2>Details</h2><p>Scroll target</p></section>
+    <section class="repeat"><h1>GUI Test Site</h1><p>Real local browser capture</p></section>
+    <section class="repeat" style="height:1000px"><h2>Details</h2><p>Scroll target</p></section>
     <footer>Local footer</footer>
   </body></html>`);
 });
@@ -116,6 +116,31 @@ try {
   assert.equal(reelOutput.width, 1080);
   assert.equal(reelOutput.height, 1920);
   assert.equal((await validateVideo(reelOutput.file, { profile: getOutputProfile('instagram-reel'), durationSeconds: 0.1 })).valid, true);
+
+  // Select an ID-less section in the GUI and verify the same target reaches preview and capture.
+  await openProject(reelProject);
+  await page.locator('#section-select').selectOption('1');
+  const selectedSelector = await page.evaluate(() => state.inspection.sections[1].selector);
+  const selectedFingerprint = await page.evaluate(() => state.inspection.sections[1].fingerprint);
+  await page.locator('#setup-button').click();
+  await page.locator('#mode').selectOption('Single section');
+  await page.locator('#profile').selectOption('instagram-carousel');
+  await page.locator('#apply-mode').click();
+  const template = await page.evaluate(() => {
+    const script = JSON.parse(document.querySelector('#script-editor').value);
+    return { scrollTo: script.steps[0].scrollTo, slideSelector: script.stills.slides[0].selector };
+  });
+  assert.equal(template.scrollTo, selectedSelector);
+  assert.equal(template.slideSelector, selectedSelector);
+  await page.locator('#save-configuration').click();
+  await page.waitForFunction(() => document.querySelector('#config-status')?.textContent === 'Saved locally.');
+  const savedSectionProject = await page.request.get(`${gui.url}/api/projects/${reelProject}`).then((response) => response.json());
+  assert.equal(savedSectionProject.script.sectionTargets.find((target) => target.selector === selectedSelector)?.fingerprint, selectedFingerprint);
+  await previewAndStart(reelProject);
+  const sectionRun = await waitForResults();
+  assert.ok(['completed', 'completed_with_warnings'].includes(sectionRun.status));
+  assert.equal(sectionRun.result.manifest.outputs[0].width, 1080);
+  assert.equal(sectionRun.result.manifest.outputs[0].height, 1350);
 
   const carouselProject = await createProject('GUI Automated Carousel');
   await configure(carouselProject.project.id, 'instagram-carousel', baseScript([{ id: 'settle', wait: 100 }], { slides: [{ id: 'opening', atStep: 'settle', focal: 'center' }] }));

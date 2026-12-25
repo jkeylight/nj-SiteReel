@@ -46,7 +46,11 @@ Successful exports write a manifest, capture report, contact sheet, and validati
 
 Scripts are JSON files with a URL, mobile viewport, frame rate, and an ordered list of steps. Every step needs a unique `id`. Supported steps include `wait`, `scrollTo`, `scrollBy`, `hover`, `click`, `tap`, and `waitForSelector`.
 
-For the Empathy Studio target, use a 360×640 CSS viewport with `deviceScaleFactor: 3` to produce 1080×1920 frames. Total duration is the sum of step durations; avoid a separate mismatched `duration` field. Prefer stable IDs, `data-reel`/`data-section` attributes, semantic selectors, or stable text over generated class names and positional selectors.
+For the Empathy Studio target, use a 360×640 CSS viewport with `deviceScaleFactor: 3` to produce 1080×1920 frames. Total duration is the sum of step durations; avoid a separate mismatched `duration` field. Prefer stable IDs, `data-reel`/`data-section` attributes, and semantic selectors over generated class names.
+
+Inspection now gives every discovered section a verified unique selector and a target fingerprint. Explicit capture attributes and IDs are preferred, followed by semantic tags and a verified structural-path fallback for elements without stable attributes. Likely content divs are supported, while decorative/layout wrappers are excluded and shadow-DOM candidates are skipped with diagnostics. GUI-saved scripts retain `sectionTargets`; CLI loading also restores fingerprints from a matching sibling `inspection.json`.
+
+Section targets must resolve to exactly one element. Missing, ambiguous, or changed targets produce `missing_selector`, `ambiguous_selector`, or `stale_selector` errors instead of selecting the first match. Re-inspect legacy inspection reports before choosing sections in the GUI. An explicit refresh rebases matching saved fingerprints so the new inspection can be reviewed and used.
 
 The current capture engine uses `VirtualClockSource`: it installs the clock before navigation, lets the intro loader finish in real time, then pauses and controls JavaScript time and exposed CSS animations. FFmpeg encodes H.264/yuv420p with verified BT.709 metadata. Relative cover paths are resolved from the capture script's directory.
 
@@ -72,9 +76,10 @@ npm run test:stills
 npm run test:failures
 npm run test:cancellation
 npm run test:gui
+npm run test:selectors
 ```
 
-The configuration tests do not require a browser. The UI browser check uses Playwright Chromium and writes labelled screenshots to `out/ui-test/`. The still test uses synthetic images and system FFmpeg/ffprobe. The failure test uses a local HTTP page and Chromium to verify partial diagnostics and output protection. The GUI integration test starts an isolated local site and GUI server, then exercises real inspection, configuration, preview, all three capture profiles, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. Real target-site capture verification is documented in `DECISIONS.md` and `NOTES.md`.
+The configuration tests do not require a browser. The UI browser check uses Playwright Chromium and writes labelled screenshots to `out/ui-test/`. The still test uses synthetic images and system FFmpeg/ffprobe. The failure test uses a local HTTP page and Chromium to verify partial diagnostics and output protection. The selector suite covers ID-less sections and divs, nested sections, repeated classes, header/footer targets, exact section captures, CLI fingerprint restoration, and missing/changed/ambiguous targets. The GUI integration test starts an isolated local site and GUI server, then exercises real inspection, section selection, configuration, preview, all three capture profiles, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. Real target-site capture verification is documented in `DECISIONS.md` and `NOTES.md`.
 
 ## Current stage
 
@@ -89,5 +94,7 @@ The production GUI is integrated and browser-tested. Real target-site GUI verifi
 - Reel: project `gui-verification`, run `5665619a-b149-43b3-adf4-0c4d7b27adcd` — a short 1.000-second, 1080×1920, 30 fps H.264/yuv420p export with valid decode and in-app video preview.
 - Carousel: project `gui-carousel-verification`, run `301d7c91-320a-4136-8546-9649bdeefb29` — a valid 1080×1350 JPEG and successful directory validation.
 - Full-screen: project `gui-fullscreen-verification`, run `208807af-f217-413f-bb7a-b4d5a25b0cca` — 12 manifest outputs, an 1080×17622 stitched page, 11 preserved tiles, and 23/23 validation reports passed (46/46 checks).
+
+Stage 1 selector hardening is complete: the selector regression suite passes 10 exact section captures and stale/missing/ambiguous-target checks, and a fresh Empathy Studio inspection produced nine unique section/footer selectors.
 
 The GUI runs retain `completed_with_warnings` for the known target console 400 responses and aborted `ambient.mp3` request. Instagram upload and physical-phone color/safe-zone review remain external verification steps and are not claimed as complete. Automated validation does not replace human framing, motion, or phone review.

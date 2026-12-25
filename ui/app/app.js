@@ -141,6 +141,11 @@ async function loadProject(id, open = false) {
   }
 }
 
+function inspectionNeedsRefresh(inspection) {
+  const selectors = inspection.sections.map((section) => section.selector);
+  return inspection.sections.some((section) => !section.fingerprint) || new Set(selectors).size !== selectors.length;
+}
+
 function populateInspection() {
   const inspection = state.inspection;
   if (!inspection) return;
@@ -150,7 +155,9 @@ function populateInspection() {
   $('#inspection-height').textContent = `${inspection.document.scrollHeight.toLocaleString()} px`;
   $('#inspection-sections').textContent = String(inspection.sections.length);
   $('#inspection-fonts').textContent = inspection.fonts.status;
+  const needsRefresh = inspectionNeedsRefresh(inspection);
   const details = [
+    ...(needsRefresh ? ['Warning: Legacy inspection selectors are ambiguous or lack fingerprints. Refresh inspection before choosing a section.'] : []),
     `${inspection.images.loaded}/${inspection.images.count} images loaded`,
     `${inspection.media.canvases} canvas(es), ${inspection.media.videos} video(es)`,
     `${inspection.fixedOrSticky.length} fixed/sticky element(s) detected`,
@@ -160,8 +167,11 @@ function populateInspection() {
   $('#inspection-details').innerHTML = details.map((item) => `<li class="${item.startsWith('Warning') || item.startsWith('Browser') ? 'warning' : ''}">${escapeHtml(item)}</li>`).join('');
   const select = $('#section-select');
   const previous = select.value;
-  select.innerHTML = '<option value="">Viewport / opening</option>' + inspection.sections.map((section, index) => `<option value="${index}">${index + 1}. ${escapeHtml(section.tag)} · ${escapeHtml(section.text.slice(0, 70))}</option>`).join('');
-  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+  select.disabled = needsRefresh;
+  select.innerHTML = needsRefresh
+    ? '<option value="">Refresh inspection to generate unique section selectors</option>'
+    : '<option value="">Viewport / opening</option>' + inspection.sections.map((section, index) => `<option value="${index}">${index + 1}. ${escapeHtml(section.tag)} · ${escapeHtml(section.text.slice(0, 70))}</option>`).join('');
+  if (!needsRefresh && [...select.options].some((option) => option.value === previous)) select.value = previous;
   show($('#inspection-panel'), true);
 }
 
@@ -259,16 +269,22 @@ function applyModeTemplate() {
   try {
     const script = parseEditorScript();
     const section = selectedSection();
-    const selector = section?.selector || 'main';
-    const sections = state.inspection?.sections?.length ? state.inspection.sections.slice(0, 4) : [{ selector: 'main', text: 'main' }];
+    const selector = section?.selector;
+    const sections = state.inspection?.sections?.slice(0, 4) ?? [];
     const wait = (id, milliseconds) => ({ id, wait: milliseconds });
     const scroll = (id, target, duration = 1500) => ({ id, scrollTo: target, duration, easing: 'easeInOut' });
     const mode = $('#mode').value;
+    if ((mode === 'Single section' || mode === 'Interaction sequence') && !selector) {
+      throw new Error('Select an inspected section before applying this mode.');
+    }
+    if (mode === 'Selected sections' && sections.length === 0) {
+      throw new Error('Inspect a page with sections before applying Selected sections.');
+    }
     let steps;
     if (mode === 'Hero only') steps = [wait('settle', 1000)];
     else if (mode === 'Single section') steps = [scroll('scroll-section', selector), wait('hold-section', 600)];
     else if (mode === 'Interaction sequence') steps = [{ id: 'wait-section', waitForSelector: selector, duration: 1000 }, wait('hold-interaction', 500)];
-    else if (mode === 'Selected sections') steps = [...sections.map((item, index) => scroll(`scroll-section-${index + 1}`, item.selector || 'main')), wait('hold-sections', 600)];
+    else if (mode === 'Selected sections') steps = [...sections.map((item, index) => scroll(`scroll-section-${index + 1}`, item.selector)), wait('hold-sections', 600)];
     else steps = [wait('settle', 1000), scroll('scroll-main', 'main', 2000), wait('hold-end', 1000)];
     script.steps = steps;
     const lastStep = steps[steps.length - 1].id;
@@ -278,7 +294,7 @@ function applyModeTemplate() {
       const stills = { ...(script.stills ?? {}) };
       if (mode === 'Hero only') stills.slides = [{ id: 'opening', atStep: lastStep, focal: 'center' }];
       else if (mode === 'Single section') stills.slides = [{ id: 'section', atStep: lastStep, selector, focal: 'center' }];
-      else if (mode === 'Selected sections') stills.slides = sections.map((item, index) => ({ id: `section-${index + 1}`, atStep: `scroll-section-${index + 1}`, selector: item.selector || 'main', focal: 'center' }));
+      else if (mode === 'Selected sections') stills.slides = sections.map((item, index) => ({ id: `section-${index + 1}`, atStep: `scroll-section-${index + 1}`, selector: item.selector, focal: 'center' }));
       else if (!stills.slides?.length) stills.slides = [{ id: 'opening', atStep: lastStep, focal: 'center' }];
       if (mode === 'Full-screen page capture' || mode === 'Full-page still capture') {
         $('#profile').value = 'full-screen';

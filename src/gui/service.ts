@@ -10,6 +10,7 @@ import { getOutputProfile, validateCaptureScript, validateFocal, validateViewpor
 import { AppError, toAppError } from '../shared/errors.js';
 import type { ProgressCallback } from '../shared/progress.js';
 import type { CaptureScript, ProfileName, StillFocalPosition, ViewportConfig } from '../shared/types.js';
+import { rebaseInspectionTargets, withInspectionTargets } from '../shared/section-targets.js';
 import { listExports } from './exports.js';
 import { ProjectStore, isPathInside } from './projects.js';
 import { DEFAULT_SETTINGS, detectTools, loadSettings, saveSettings, validateSettings } from './settings.js';
@@ -161,6 +162,10 @@ export class GuiService {
     }
     const viewport = viewportValue(data.viewport as ViewportSelection | undefined, details.script.viewport);
     details.inspection = await inspectWebsite(details.script.url, this.store().inspectionPath(id), { viewport });
+    const rebased = rebaseInspectionTargets(details.script, details.inspection.sections);
+    if (JSON.stringify(rebased) !== JSON.stringify(details.script)) {
+      details.script = (await this.store().save(id, rebased, { url: details.script.url })).script;
+    }
     await this.setLastProject(id);
     this.log(`Inspected ${details.script.url}.`);
     return details;
@@ -172,7 +177,7 @@ export class GuiService {
     const candidate: CaptureScript = isRecord(input.script) ? input.script as unknown as CaptureScript : current.script;
     if (input.viewport !== undefined) candidate.viewport = viewportValue(input.viewport as ViewportSelection, current.script.viewport);
     if (input.fps !== undefined) candidate.fps = Number(input.fps);
-    const valid = validateCaptureScript(candidate);
+    const valid = withInspectionTargets(validateCaptureScript(candidate), current.inspection?.sections);
     const details = await this.store().save(id, valid, {
       ...(typeof input.name === 'string' && input.name.trim() ? { name: input.name.trim() } : {}),
       lastProfile: profileValue(input.profile, current.project.lastProfile ?? 'instagram-reel'),
@@ -190,11 +195,22 @@ export class GuiService {
     const viewport = viewportValue(input.viewport as ViewportSelection | undefined, details.script.viewport);
     const focal = validateFocal(input.focal ?? details.script.stills?.slides?.[0]?.focal ?? 'center', 'focal') as StillFocalPosition;
     const selector = typeof input.selector === 'string' && input.selector.trim() ? input.selector : undefined;
+    const savedTarget = selector ? details.script.sectionTargets?.find((target) => target.selector === selector) : undefined;
+    const inspectedTarget = selector ? details.inspection?.sections.find((section) => section.selector === selector) : undefined;
+    const expectedFingerprint = savedTarget?.fingerprint
+      ?? (typeof input.expectedFingerprint === 'string' ? input.expectedFingerprint : undefined)
+      ?? inspectedTarget?.fingerprint;
     const previewId = randomUUID();
     const directory = join(details.project.directory, 'captures', 'previews', previewId);
     const sourceFile = join(directory, 'source.png');
     const croppedFile = join(directory, 'preview.png');
-    const inspection = await inspectWebsite(details.script.url, undefined, { viewport, screenshotPath: sourceFile, selector, waitForLoader: true });
+    const inspection = await inspectWebsite(details.script.url, undefined, {
+      viewport,
+      screenshotPath: sourceFile,
+      selector,
+      ...(expectedFingerprint ? { expectedFingerprint } : {}),
+      waitForLoader: true,
+    });
     let previewFile = sourceFile;
     if (profile !== 'full-screen') {
       previewFile = croppedFile;

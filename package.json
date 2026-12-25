@@ -16,6 +16,7 @@
     "test:failures": "npm run build && node scripts/test-failures.mjs",
     "test:cancellation": "npm run build && node scripts/test-cancellation.mjs",
     "test:gui": "npm run build && node scripts/test-gui.mjs",
+    "test:selectors": "npm run build && node scripts/test-selectors.mjs",
     "start": "node dist/cli/main.js",
     "gui": "npm run build && node dist/cli/main.js gui",
     "spike:inspect": "node scripts/spikes/inspect-targets.mjs",

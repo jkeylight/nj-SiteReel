@@ -1,6 +1,6 @@
 # Decisions
 
-Status: Stage 1 spikes, the Stage 2 Reel engine, and Stage 3 carousel/full-screen exports are complete and verified on the target site. The standalone UI prototype and the production loopback GUI are implemented and browser-tested; external Instagram/phone review remains pending.
+Status: Stage 1 spikes, the Stage 2 Reel engine, and Stage 3 carousel/full-screen exports are complete and verified on the target site. The standalone UI prototype and production loopback GUI are implemented and browser-tested. Selector hardening is complete; contact endings, Website DNA/no-repeat records, further reliability work, and external Instagram/phone review remain pending.
 
 ## Target and repository audit
 
@@ -83,8 +83,20 @@ Evidence: `out/spikes/capture-screenshots/result.json`, `out/spikes/capture-virt
 - `npm run test:gui` starts an isolated local site and GUI server and exercises real inspection/configuration/preview, all three capture profiles, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. The complete existing suite, build, and typecheck also pass.
 - Real target-site GUI verification passed for a short Reel (`5665619a-b149-43b3-adf4-0c4d7b27adcd`), a carousel (`301d7c91-320a-4136-8546-9649bdeefb29`), and a full-screen package (`208807af-f217-413f-bb7a-b4d5a25b0cca`, 12 outputs, 11 preserved tiles, 23/23 validation reports and 46/46 checks). Known target warnings remain visible; Instagram and physical-phone review are still external.
 
+## Selector hardening — exact section targets
+
+- Inspection prefers explicit capture attributes, stable IDs, and semantic tags, then verifies a structural CSS path for elements without stable attributes. Every emitted selector must resolve to exactly the inspected element; duplicate tag/class fallbacks are no longer emitted.
+- Likely content divs, nested sections, repeated classes, and header/footer elements are covered. Non-explicit decorative/layout div wrappers and shadow-DOM candidates are skipped with diagnostics rather than making the whole inspection fail.
+- Each inspected section includes a fingerprint. GUI-saved scripts retain `sectionTargets`, and CLI loading restores matching fingerprints from a sibling `inspection.json` without requiring a schema change for older scripts.
+- Scroll, interaction, visibility, still, and preview resolution now require exactly one target. Missing, ambiguous, and changed targets produce clear `missing_selector`, `ambiguous_selector`, and `stale_selector` errors; no target path silently uses `.first()`.
+- Legacy inspections with duplicate selectors or no fingerprints are marked for refresh in the GUI and have section choices disabled until re-inspected. An explicit refresh rebases matching saved fingerprints; changed or removed selectors still require review.
+- `npm run test:selectors` passes 10 exact section captures plus missing, changed, duplicate, and preview-stale checks. A fresh real Empathy Studio inspection produced nine unique section/footer selectors, all resolving uniquely in a fresh browser page.
+
 ## Remaining work
 
+- Stage 2: add the optional Empathy Studio contact ending and dedicated contact slide/end-card without modifying captured website content.
+- Stage 3: add local Website DNA and no-repeat records with editable override warnings.
+- Stage 4: classify target warnings separately from capture failures and add safe reliability checks.
 - Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
 - Continue human review of framing, typography clipping, motion, and slice boundaries; automated image/video checks cannot establish aesthetic quality.
 - A native desktop shell remains a separate optional phase; the current production workspace is intentionally a loopback local web client.

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { AppError } from './errors.js';
-import type { CaptureScript, CaptureStep, OutputProfile, ProfileName, StillCaptureConfig, StillFocalPosition, StillImageFormat, StillSlideConfig, ViewportConfig } from './types.js';
+import type { CaptureScript, CaptureStep, InspectionResult, OutputProfile, ProfileName, SectionTarget, StillCaptureConfig, StillFocalPosition, StillImageFormat, StillSlideConfig, ViewportConfig } from './types.js';
+import { withInspectionTargets } from './section-targets.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -199,7 +201,21 @@ export function validateCaptureScript(value: unknown): CaptureScript {
     script.cover = { atStep, output: requiredString(value.cover.output, 'cover.output') };
   }
   if (value.stills !== undefined) script.stills = validateStills(value.stills, ids);
+  if (value.sectionTargets !== undefined) script.sectionTargets = validateSectionTargets(value.sectionTargets);
   return script;
+}
+
+function validateSectionTargets(value: unknown): SectionTarget[] {
+  if (!Array.isArray(value)) invalid('sectionTargets must be an array.');
+  const selectors = new Set<string>();
+  return value.map((target, index) => {
+    if (!isRecord(target)) invalid(`sectionTargets[${index}] must be an object.`);
+    const selector = requiredString(target.selector, `sectionTargets[${index}].selector`);
+    const fingerprint = requiredString(target.fingerprint, `sectionTargets[${index}].fingerprint`);
+    if (selectors.has(selector)) invalid(`Duplicate section target selector: ${selector}`);
+    selectors.add(selector);
+    return { selector, fingerprint };
+  });
 }
 
 export async function loadCaptureScript(path: string): Promise<CaptureScript> {
@@ -210,7 +226,16 @@ export async function loadCaptureScript(path: string): Promise<CaptureScript> {
     throw new AppError('invalid_script', `Cannot read capture script: ${path}`, 'Provide an existing JSON capture script.');
   }
   try {
-    return validateCaptureScript(JSON.parse(text));
+    const script = validateCaptureScript(JSON.parse(text));
+    try {
+      const inspection = JSON.parse(await readFile(join(dirname(path), 'inspection.json'), 'utf8')) as InspectionResult;
+      if (inspection.url === script.url && Array.isArray(inspection.sections)) {
+        return withInspectionTargets(script, inspection.sections);
+      }
+    } catch {
+      // Inspection metadata is optional; strict selector resolution still applies.
+    }
+    return script;
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError('invalid_script', `Capture script is not valid JSON: ${path}`);

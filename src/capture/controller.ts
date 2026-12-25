@@ -3,7 +3,8 @@ import { dirname, join } from 'node:path';
 import type { Page } from 'playwright';
 import { AppError, toAppError } from '../shared/errors.js';
 import { browserMetadata, closePage, launchChromium, openPage } from '../shared/browser.js';
-import type { CaptureScript, CaptureStep, CaptureResult, FullPageStillConfig, ScrollByStep, ScrollToStep, StillCaptureOutput, StillCaptureResult, StillSlideConfig, StillTileCapture, ViewportConfig } from '../shared/types.js';
+import type { CaptureScript, CaptureStep, CaptureResult, FullPageStillConfig, ScrollByStep, ScrollToStep, SectionTarget, StillCaptureOutput, StillCaptureResult, StillSlideConfig, StillTileCapture, ViewportConfig } from '../shared/types.js';
+import { resolveSectionElement } from '../shared/section-targets.js';
 import { emitProgress, type ProgressCallback } from '../shared/progress.js';
 import {
   advanceVirtualTime,
@@ -36,6 +37,10 @@ function isScrollStep(step: CaptureStep): step is ScrollToStep | ScrollByStep {
 
 function isInteractionStep(step: CaptureStep): step is Extract<CaptureStep, { hover: string } | { click: string } | { tap: string }> {
   return 'hover' in step || 'click' in step || 'tap' in step;
+}
+
+function expectedFingerprint(sectionTargets: SectionTarget[] | undefined, selector: string): string | undefined {
+  return sectionTargets?.find((target) => target.selector === selector)?.fingerprint;
 }
 
 function stepDuration(step: CaptureStep): number {
@@ -89,24 +94,26 @@ async function setScroll(page: Page, y: number): Promise<void> {
   await page.evaluate((nextY) => window.scrollTo(0, nextY), y);
 }
 
-async function resolveScrollTarget(page: Page, step: ScrollToStep | ScrollByStep, currentY: number): Promise<number> {
+async function resolveScrollTarget(page: Page, step: ScrollToStep | ScrollByStep, currentY: number, sectionTargets?: SectionTarget[]): Promise<number> {
   if ('scrollBy' in step) return currentY + step.scrollBy;
   if (typeof step.scrollTo === 'number') return step.scrollTo;
-  const locator = page.locator(step.scrollTo);
-  if (await locator.count() === 0) {
-    throw new AppError('missing_selector', `Scroll selector did not match: ${step.scrollTo}`, 'Update the capture script with a stable selector.', step.id);
-  }
+  const locator = await resolveSectionElement(page, step.scrollTo, {
+    expectedFingerprint: expectedFingerprint(sectionTargets, step.scrollTo),
+    stepId: step.id,
+  });
+  if (!locator) throw new AppError('missing_selector', `Scroll selector did not match: ${step.scrollTo}`, 'Update the capture script with a stable selector.', step.id);
   return locator.evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
 }
 
-async function performInteraction(page: Page, step: CaptureStep, viewport: ViewportConfig): Promise<void> {
+async function performInteraction(page: Page, step: CaptureStep, viewport: ViewportConfig, sectionTargets?: SectionTarget[]): Promise<void> {
   if (!isInteractionStep(step)) return;
   const key = 'hover' in step ? 'hover' : 'click' in step ? 'click' : 'tap';
   const selector = 'hover' in step ? step.hover : 'click' in step ? step.click : step.tap;
-  const locator = page.locator(selector);
-  if (await locator.count() === 0) {
-    throw new AppError('missing_selector', `${key} selector did not match: ${selector}`, 'Update the capture script with a stable selector.', step.id);
-  }
+  const locator = await resolveSectionElement(page, selector, {
+    expectedFingerprint: expectedFingerprint(sectionTargets, selector),
+    stepId: step.id,
+  });
+  if (!locator) throw new AppError('missing_selector', `${key} selector did not match: ${selector}`, 'Update the capture script with a stable selector.', step.id);
   try {
     if (key === 'hover') await locator.hover({ timeout: 5000 });
     else if (key === 'click') await locator.click({ timeout: 5000, noWaitAfter: true });
@@ -125,12 +132,16 @@ async function performInteraction(page: Page, step: CaptureStep, viewport: Viewp
   }
 }
 
-async function selectorIsVisible(page: Page, selector: string, stepId?: string): Promise<boolean> {
+async function selectorIsVisible(page: Page, selector: string, stepId: string | undefined, sectionTargets?: SectionTarget[]): Promise<boolean> {
   try {
-    const locator = page.locator(selector).first();
-    if (await locator.count() === 0) return false;
-    return await locator.isVisible();
+    const locator = await resolveSectionElement(page, selector, {
+      allowMissing: true,
+      expectedFingerprint: expectedFingerprint(sectionTargets, selector),
+      stepId,
+    });
+    return locator ? await locator.isVisible() : false;
   } catch (error) {
+    if (error instanceof AppError) throw error;
     throw new AppError(
       'invalid_selector',
       `Invalid selector ${selector}: ${error instanceof Error ? error.message : String(error)}`,
@@ -165,7 +176,7 @@ async function advanceStillTime(page: Page, durationMs: number, signal?: AbortSi
   }
 }
 
-async function executeStillStep(page: Page, step: CaptureStep, viewport: ViewportConfig, signal?: AbortSignal): Promise<void> {
+async function executeStillStep(page: Page, step: CaptureStep, viewport: ViewportConfig, signal?: AbortSignal, sectionTargets?: SectionTarget[]): Promise<void> {
   checkStillCancellation(signal);
   if ('wait' in step) {
     await advanceStillTime(page, step.wait, signal);
@@ -173,7 +184,7 @@ async function executeStillStep(page: Page, step: CaptureStep, viewport: Viewpor
   }
   if (isScrollStep(step)) {
     const from = await page.evaluate(() => Math.round(window.scrollY));
-    const to = await resolveScrollTarget(page, step, from);
+    const to = await resolveScrollTarget(page, step, from, sectionTargets);
     const durationMs = step.duration ?? 1000;
     let elapsedMs = 0;
     while (elapsedMs < durationMs) {
@@ -188,7 +199,7 @@ async function executeStillStep(page: Page, step: CaptureStep, viewport: Viewpor
     return;
   }
   if (isInteractionStep(step)) {
-    await performInteraction(page, step, viewport);
+    await performInteraction(page, step, viewport, sectionTargets);
     await advanceStillTime(page, step.waitAfter ?? 0, signal);
     return;
   }
@@ -201,7 +212,7 @@ async function executeStillStep(page: Page, step: CaptureStep, viewport: Viewpor
       const chunk = Math.min(100, durationMs - elapsedMs);
       await advanceVirtualTime(page, chunk);
       elapsedMs += chunk;
-      visible = visible || await selectorIsVisible(page, step.waitForSelector, step.id);
+      visible = visible || await selectorIsVisible(page, step.waitForSelector, step.id, sectionTargets);
     }
     if (!visible) {
       throw new AppError(
@@ -313,6 +324,7 @@ async function captureStillRequest(
   path: string,
   signal?: AbortSignal,
   reset?: () => Promise<{ page: Page; close: () => Promise<void> }>,
+  sectionTargets?: SectionTarget[],
 ): Promise<StillTileCapture | undefined> {
   try {
     if (request.kind === 'full-page') {
@@ -330,10 +342,11 @@ async function captureStillRequest(
       await page.screenshot({ path, type: 'png', fullPage: false });
       return undefined;
     }
-    const locator = page.locator(slide.selector).first();
-    if (await locator.count() === 0) {
-      throw new AppError('missing_selector', `Still selector did not match: ${slide.selector}`, 'Update the capture script with a stable selector.', slide.atStep);
-    }
+    const locator = await resolveSectionElement(page, slide.selector, {
+      expectedFingerprint: expectedFingerprint(sectionTargets, slide.selector),
+      stepId: slide.atStep,
+    });
+    if (!locator) throw new AppError('missing_selector', `Still selector did not match: ${slide.selector}`, 'Update the capture script with a stable selector.', slide.atStep);
     await locator.screenshot({ path, type: 'png', timeout: 10_000 });
     return undefined;
   } catch (error) {
@@ -419,7 +432,7 @@ export class CaptureController {
         for (const timed of timeline) {
           if (timed.executed || targetMs < timed.startMs) continue;
           if (isInteractionStep(timed.step)) {
-            await performInteraction(page, timed.step, this.script.viewport);
+            await performInteraction(page, timed.step, this.script.viewport, this.script.sectionTargets);
             timed.executed = true;
           }
         }
@@ -433,7 +446,7 @@ export class CaptureController {
           if (!isScrollStep(timed.step) || targetMs < timed.startMs) continue;
           if (!timed.initialized) {
             timed.from = await page.evaluate(() => Math.round(window.scrollY));
-            timed.to = await resolveScrollTarget(page, timed.step, timed.from);
+            timed.to = await resolveScrollTarget(page, timed.step, timed.from, this.script.sectionTargets);
             timed.initialized = true;
           }
           const endMs = timed.startMs + timed.durationMs;
@@ -451,7 +464,7 @@ export class CaptureController {
 
         for (const timed of timeline) {
           if (!('waitForSelector' in timed.step) || targetMs < timed.startMs) continue;
-          const visible = await selectorIsVisible(page, timed.step.waitForSelector, timed.step.id);
+          const visible = await selectorIsVisible(page, timed.step.waitForSelector, timed.step.id, this.script.sectionTargets);
           if (visible) {
             timed.executed = true;
           } else if (targetMs >= timed.startMs + timed.durationMs) {
@@ -491,7 +504,7 @@ export class CaptureController {
 
       for (const timed of timeline) {
         if (!('waitForSelector' in timed.step) || timed.executed) continue;
-        const visible = await selectorIsVisible(page, timed.step.waitForSelector, timed.step.id);
+        const visible = await selectorIsVisible(page, timed.step.waitForSelector, timed.step.id, this.script.sectionTargets);
         if (!visible) {
           throw new AppError(
             'missing_selector',
@@ -589,7 +602,7 @@ export class CaptureController {
       for (let stepIndex = 0; stepIndex < timeline.length; stepIndex += 1) {
         checkStillCancellation(signal);
         const timed = timeline[stepIndex];
-        await executeStillStep(page, timed.step, this.script.viewport, signal);
+        await executeStillStep(page, timed.step, this.script.viewport, signal, this.script.sectionTargets);
         await waitForPaint(page);
         await emitProgress(this.options.onProgress, {
           stage: 'capturing',
@@ -609,6 +622,7 @@ export class CaptureController {
             path,
             signal,
             request.kind === 'full-page' ? () => openFreshPageForFullPage(page, this.script, hiddenSelectors, warnings) : undefined,
+            this.script.sectionTargets,
           );
           outputs.push({
             id: request.kind === 'slide' ? request.slide!.id : 'full-page',

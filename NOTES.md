@@ -1,6 +1,6 @@
 # Notes
 
-Status: Reel, carousel, and full-screen CLI profiles and the production loopback GUI have verified local target-site artifacts. External phone/Instagram review remains pending.
+Status: Reel, carousel, full-screen CLI profiles, the production loopback GUI, and exact section-selector hardening have verified local artifacts. Contact endings, Website DNA/no-repeat records, further reliability work, and external phone/Instagram review remain pending.
 
 ## Empathy Studio — Vercel design studio
 
@@ -41,11 +41,21 @@ Evidence: `out/spikes/inspection.json`, `out/spikes/framing/`, `out/spikes/captu
 - The full suite passed after integration: configuration, stills, failure paths, cancellation, prototype UI, production GUI, build, and typecheck. Target console 400s and the aborted `ambient.mp3` request remain known warnings, not warning-free approvals.
 - GUI verification artifacts are under `projects/gui-verification/`, `projects/gui-carousel-verification/`, and `projects/gui-fullscreen-verification/`; screenshots and validation summaries are under `out/gui-*`.
 
+## Selector hardening observations
+
+- The old inspector emitted the same `section` selector for multiple elements, and capture used `.first()`. New inspections verify a unique selector for every emitted section and store a fingerprint for stale-target detection.
+- The regression fixture covers ID-less sections and divs, nested sections, repeated classes, header/footer elements, exact captured heights, CLI fingerprint restoration, and missing/changed/duplicate targets. `npm run test:selectors` passes all 10 exact section captures and all error-path checks.
+- The production GUI test now selects the second ID-less, repeated-class section, applies a Single section template, verifies the same selector in the saved script and preview, and exports the selected carousel slide.
+- A fresh real Empathy Studio inspection produced nine meaningful section/footer targets with unique selectors. Decorative cursor/curtain divs and layout wrappers were excluded; one shadow-DOM candidate was skipped with a diagnostic. All nine selectors resolved exactly once in a fresh real browser page; the existing Empathy CLI text selectors also remained unique.
+- Existing inspection files may predate fingerprints. The GUI marks these as legacy, disables section choices, and requires Refresh inspection before section-specific capture. Refresh rebases matching saved fingerprints after the new inspection is shown.
+
 ## Next-session checklist
 
-1. Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
-2. Continue human review of framing, typography clipping, motion, and full-page slice boundaries. Automated checks cannot establish aesthetic quality.
-3. If pursuing the remaining production-reliability phase, add bounded retries, disk checks, and site-change warnings without weakening the verified capture behavior.
-4. A native desktop shell remains optional; the current GUI is deliberately a loopback local client.
+1. Stage 2: implement the optional Empathy Studio contact ending and dedicated final contact slide/end-card, with a switch for non-Empathy projects.
+2. Stage 3: implement persistent local Website DNA and no-repeat records with override warnings.
+3. Stage 4: investigate target HTTP 400/audio warnings, classify failures accurately, and add safe reliability checks.
+4. Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
+5. Continue human review of framing, typography clipping, motion, and full-page slice boundaries. Automated checks cannot establish aesthetic quality.
+6. A native desktop shell remains optional; the current GUI is deliberately a loopback local client.
 
-The folder is a Git repository. Earlier CLI work was pushed to `https://github.com/jkeylight/nj-SiteReel.git`; the GUI integration changes are saved on disk and remain uncommitted pending review.
+The folder is a Git repository. GUI integration was pushed previously; Stage 1 selector hardening is maintained as an independent local commit, and later stages remain pending.

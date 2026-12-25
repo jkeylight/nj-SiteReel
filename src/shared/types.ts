@@ -123,6 +123,11 @@ export interface StillCaptureResult {
   hiddenSelectors?: string[];
 }
 
+export interface SectionTarget {
+  selector: string;
+  fingerprint: string;
+}
+
 export interface CaptureScript {
   url: string;
   viewport: ViewportConfig;
@@ -130,6 +135,7 @@ export interface CaptureScript {
   steps: CaptureStep[];
   cover?: CoverConfig;
   stills?: StillCaptureConfig;
+  sectionTargets?: SectionTarget[];
 }
 
 export interface OutputProfile {
@@ -167,6 +173,7 @@ export interface SectionInspection {
   tag: string;
   id: string | null;
   selector: string;
+  fingerprint: string;
   top: number;
   height: number;
   width: number;
