@@ -36,5 +36,12 @@
       ".curtain",
       "button[aria-label=\"Back to top\"]"
     ]
+  },
+  "studioEnding": {
+    "enabled": false,
+    "profile": "./ending.json",
+    "carousel": true,
+    "reel": true,
+    "durationSeconds": 1.5
   }
 }

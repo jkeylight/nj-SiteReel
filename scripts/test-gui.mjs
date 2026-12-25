@@ -73,7 +73,13 @@ async function configure(id, profile, script, mode) {
   await page.locator('#profile').selectOption(profile);
   if (mode) await page.locator('#mode').selectOption(mode);
   await page.locator('#script-editor').fill(JSON.stringify(script, null, 2));
+  await saveConfigurationThroughGUI();
+}
+
+async function saveConfigurationThroughGUI() {
+  const response = page.waitForResponse((item) => item.url().endsWith('/configuration') && item.request().method() === 'PUT');
   await page.locator('#save-configuration').click();
+  await response;
   await page.waitForFunction(() => document.querySelector('#config-status')?.textContent === 'Saved locally.');
 }
 
@@ -132,8 +138,7 @@ try {
   });
   assert.equal(template.scrollTo, selectedSelector);
   assert.equal(template.slideSelector, selectedSelector);
-  await page.locator('#save-configuration').click();
-  await page.waitForFunction(() => document.querySelector('#config-status')?.textContent === 'Saved locally.');
+  await saveConfigurationThroughGUI();
   const savedSectionProject = await page.request.get(`${gui.url}/api/projects/${reelProject}`).then((response) => response.json());
   assert.equal(savedSectionProject.script.sectionTargets.find((target) => target.selector === selectedSelector)?.fingerprint, selectedFingerprint);
   await previewAndStart(reelProject);
@@ -150,6 +155,34 @@ try {
   assert.equal(carouselOutput.width, 1080);
   assert.equal(carouselOutput.height, 1350);
   assert.equal((await validateImage(carouselOutput.file, { profile: getOutputProfile('instagram-carousel'), dimensions: { width: 1080, height: 1350 }, format: 'jpeg' })).valid, true);
+
+  const endingProject = await createProject('GUI Studio Ending');
+  await writeFile(join(projectRoot, endingProject.project.id, 'ending.json'), JSON.stringify({
+    name: 'Empathy Studio',
+    website: 'www.empathystudios.com',
+    email: 'info@empathystudios.com',
+    phones: ['+91 9833274306', '+91 9833274305'],
+  }, null, 2));
+  await configure(endingProject.project.id, 'instagram-carousel', baseScript([{ id: 'settle', wait: 100 }], { slides: [{ id: 'opening', atStep: 'settle', focal: 'center' }] }));
+  await page.locator('#studio-ending').selectOption('empathy-studio');
+  await saveConfigurationThroughGUI();
+  const endingSaved = await page.request.get(`${gui.url}/api/projects/${endingProject.project.id}`).then((response) => response.json());
+  assert.equal(endingSaved.script.studioEnding.enabled, true);
+  assert.equal(endingSaved.script.studioEnding.profile, './ending.json');
+  await previewAndStart(endingProject.project.id);
+  const endingCarouselRun = await waitForResults();
+  if (!endingCarouselRun.result) console.log('Ending carousel diagnostic:', JSON.stringify(endingCarouselRun, null, 2));
+  assert.equal(endingCarouselRun.result.manifest.outputs.at(-1).role, 'studio-contact');
+  assert.equal(endingCarouselRun.result.manifest.studioEnding.type, 'carousel-contact');
+  await openProject(endingProject.project.id);
+  await page.locator('#setup-button').click();
+  await page.locator('#profile').selectOption('instagram-reel');
+  await saveConfigurationThroughGUI();
+  await previewAndStart(endingProject.project.id);
+  const endingReelRun = await waitForResults();
+  assert.equal(endingReelRun.result.manifest.studioEnding.type, 'reel-end-card');
+  assert.equal(endingReelRun.result.manifest.endingValidation.valid, true);
+  assert.ok(Math.abs(endingReelRun.result.manifest.output.durationSeconds - 1.6) <= 1 / 30);
 
   const fullscreenProject = await createProject('GUI Automated Fullscreen');
   await configure(fullscreenProject.project.id, 'full-screen', baseScript([{ id: 'settle', wait: 100 }], {

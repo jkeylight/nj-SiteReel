@@ -98,6 +98,13 @@
             <div class="field"><label for="viewport">Viewport profile</label><select id="viewport"><option value="mobile">Mobile · 360 × 640 @ 3×</option><option value="desktop">Desktop source · 1440 × 900</option><option value="custom">Configured viewport</option></select></div>
             <div class="field"><label for="fps">Frame rate (fps)</label><input id="fps" type="number" min="1" step="1" value="30"></div>
           </div>
+          <div class="setup-grid ending-controls">
+            <div class="field"><label for="studio-ending">Studio ending</label><select id="studio-ending"><option value="off">Off</option><option value="empathy-studio">Empathy Studio contact ending</option></select></div>
+            <div class="field"><label for="studio-ending-profile">Identity profile</label><input id="studio-ending-profile" value="./ending.json" placeholder="./ending.json"></div>
+            <div class="field"><label for="studio-ending-duration">Reel end-card hold (seconds)</label><input id="studio-ending-duration" type="number" min="0.1" max="60" step="0.1" value="1.5"></div>
+            <div class="field"><span class="label">Included outputs</span><label class="hint"><input type="checkbox" id="studio-ending-carousel" checked style="width:auto;margin-right:7px">Carousel contact slide</label><label class="hint"><input type="checkbox" id="studio-ending-reel" checked style="width:auto;margin-right:7px">Reel closing end-card</label></div>
+          </div>
+          <p class="hint">Optional native export component. The identity profile path is relative to capture.json; Off disables branding for any project.</p>
           <p class="hint" id="mode-description">A scripted scroll through the page with explicit waits and section framing.</p>
           <div class="row"><button class="secondary" id="apply-mode">Apply mode template</button><span class="hint">Templates are editable JSON; review selectors before running.</span></div>
           <div class="field script-field"><label for="script-editor">Capture script (JSON)</label><textarea id="script-editor" rows="14" spellcheck="false"></textarea></div>

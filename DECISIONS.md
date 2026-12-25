@@ -1,6 +1,6 @@
 # Decisions
 
-Status: Stage 1 spikes, the Stage 2 Reel engine, and Stage 3 carousel/full-screen exports are complete and verified on the target site. The standalone UI prototype and production loopback GUI are implemented and browser-tested. Selector hardening is complete; contact endings, Website DNA/no-repeat records, further reliability work, and external Instagram/phone review remain pending.
+Status: Stage 1 spikes, the Stage 2 Reel engine, and Stage 3 carousel/full-screen exports are complete and verified on the target site. The standalone UI prototype and production loopback GUI are implemented and browser-tested. Exact selector hardening and optional studio contact endings are complete; Website DNA/no-repeat records, further reliability work, and external Instagram/phone review remain pending.
 
 ## Target and repository audit
 
@@ -83,6 +83,16 @@ Evidence: `out/spikes/capture-screenshots/result.json`, `out/spikes/capture-virt
 - `npm run test:gui` starts an isolated local site and GUI server and exercises real inspection/configuration/preview, all three capture profiles, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. The complete existing suite, build, and typecheck also pass.
 - Real target-site GUI verification passed for a short Reel (`5665619a-b149-43b3-adf4-0c4d7b27adcd`), a carousel (`301d7c91-320a-4136-8546-9649bdeefb29`), and a full-screen package (`208807af-f217-413f-bb7a-b4d5a25b0cca`, 12 outputs, 11 preserved tiles, 23/23 validation reports and 46/46 checks). Known target warnings remain visible; Instagram and physical-phone review are still external.
 
+## Stage 2 — optional studio contact ending
+
+- Added an opt-in `studioEnding` capture-script setting with independent `carousel` and `reel` switches and a configurable Reel hold (default 1.5 seconds). Branding remains disabled when the setting is absent or `enabled` is false.
+- Added the reusable `projects/empathy-studio/ending.json` identity profile with the approved name, website, email, and phone numbers. Profile paths resolve locally relative to the capture script; no identity is imposed on other projects.
+- The ending is a native editorial HTML/CSS export component rendered locally at exact output dimensions. It does not load a contact website, overlay captured frames, or alter full-screen raw captures.
+- Carousel exports append a dedicated `studio-contact` 1080×1350 slide to outputs and the contact sheet, and record both the native PNG source and final JPEG in the manifest.
+- Reel exports encode the original capture to a temporary base file, append a separate timed end-card segment, and validate the combined duration, codec, dimensions, frame rate, color metadata, and decode. The native end-card PNG has its own image validation.
+- GUI setup controls expose enable/disable, identity profile, hold duration, and independent carousel/Reel switches. Results link to the native end-card and show its validation.
+- `npm run test:studio-ending` verifies exact contact details, a final contact slide, an appended Reel segment with a PSNR content check, combined validation, disabled branding, and output protection. The GUI integration test also exports both ending types through the actual controls.
+
 ## Selector hardening — exact section targets
 
 - Inspection prefers explicit capture attributes, stable IDs, and semantic tags, then verifies a structural CSS path for elements without stable attributes. Every emitted selector must resolve to exactly the inspected element; duplicate tag/class fallbacks are no longer emitted.
@@ -94,7 +104,6 @@ Evidence: `out/spikes/capture-screenshots/result.json`, `out/spikes/capture-virt
 
 ## Remaining work
 
-- Stage 2: add the optional Empathy Studio contact ending and dedicated contact slide/end-card without modifying captured website content.
 - Stage 3: add local Website DNA and no-repeat records with editable override warnings.
 - Stage 4: classify target warnings separately from capture failures and add safe reliability checks.
 - Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.

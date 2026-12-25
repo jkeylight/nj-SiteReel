@@ -58,6 +58,24 @@ Still profiles use the same script steps and browser controller. `stills.slides`
 
 Capture exceptions write `capture-report.json` with `failed` or `partial` status, the stable error code and step, and preserved diagnostic paths. Validation failures retain partial output and write a failed manifest/report. Existing output directories and reports are protected unless `--overwrite` is explicitly supplied.
 
+### Optional studio contact ending
+
+Branding is opt-in and disabled by default. A project can reference a local identity profile from its capture script:
+
+```json
+"studioEnding": {
+  "enabled": true,
+  "profile": "./ending.json",
+  "carousel": true,
+  "reel": true,
+  "durationSeconds": 1.5
+}
+```
+
+The profile path is relative to `capture.json`. `projects/empathy-studio/ending.json` contains the approved Empathy Studio name, website, email, and two phone numbers; set `enabled` to `false` or omit `studioEnding` to leave a project unbranded. `carousel` and `reel` independently control the final 4:5 contact slide and the closing 9:16 end-card. The default Reel hold is 1.5 seconds and is configurable.
+
+The ending is an application-owned editorial HTML/CSS component rendered locally at exact export dimensions, not a screenshot of a contact website. Carousel exports append a dedicated `studio-contact` slide to the manifest and contact sheet. Reel exports append a separate timed end-card segment without overlaying or editing captured website frames. Full-screen raw captures remain unaltered. Native PNG/JPEG assets, final video duration, decode, dimensions, and manifests are validated locally.
+
 ## Desktop GUI
 
 Run the local production workspace with `npm run gui`, or start the built server with `node dist/cli/main.js gui --port 4173 --open`. The server binds only to `127.0.0.1`; open the printed local URL in a browser.
@@ -77,9 +95,10 @@ npm run test:failures
 npm run test:cancellation
 npm run test:gui
 npm run test:selectors
+npm run test:studio-ending
 ```
 
-The configuration tests do not require a browser. The UI browser check uses Playwright Chromium and writes labelled screenshots to `out/ui-test/`. The still test uses synthetic images and system FFmpeg/ffprobe. The failure test uses a local HTTP page and Chromium to verify partial diagnostics and output protection. The selector suite covers ID-less sections and divs, nested sections, repeated classes, header/footer targets, exact section captures, CLI fingerprint restoration, and missing/changed/ambiguous targets. The GUI integration test starts an isolated local site and GUI server, then exercises real inspection, section selection, configuration, preview, all three capture profiles, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. Real target-site capture verification is documented in `DECISIONS.md` and `NOTES.md`.
+The configuration tests do not require a browser. The UI browser check uses Playwright Chromium and writes labelled screenshots to `out/ui-test/`. The still test uses synthetic images and system FFmpeg/ffprobe. The failure test uses a local HTTP page and Chromium to verify partial diagnostics and output protection. The selector suite covers ID-less sections and divs, nested sections, repeated classes, header/footer targets, exact section captures, CLI fingerprint restoration, and missing/changed/ambiguous targets. The GUI integration test starts an isolated local site and GUI server, then exercises real inspection, section selection, configuration, preview, all three capture profiles, optional studio endings, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. The studio-ending test verifies native contact assets, the appended Reel segment, combined duration and decode validation, disabled branding, and output protection. Real target-site capture verification is documented in `DECISIONS.md` and `NOTES.md`.
 
 ## Current stage
 
@@ -94,6 +113,8 @@ The production GUI is integrated and browser-tested. Real target-site GUI verifi
 - Reel: project `gui-verification`, run `5665619a-b149-43b3-adf4-0c4d7b27adcd` — a short 1.000-second, 1080×1920, 30 fps H.264/yuv420p export with valid decode and in-app video preview.
 - Carousel: project `gui-carousel-verification`, run `301d7c91-320a-4136-8546-9649bdeefb29` — a valid 1080×1350 JPEG and successful directory validation.
 - Full-screen: project `gui-fullscreen-verification`, run `208807af-f217-413f-bb7a-b4d5a25b0cca` — 12 manifest outputs, an 1080×17622 stitched page, 11 preserved tiles, and 23/23 validation reports passed (46/46 checks).
+
+Stage 2 optional contact endings are implemented and verified: a test carousel exports a dedicated 1080×1350 `studio-contact` JPEG, and a short Reel exports a native 1080×1920 end-card with a combined 1.7-second duration and valid decode. The appended frame matches the generated component in the PSNR regression check. GUI controls can enable or disable branding independently for carousel and Reel outputs.
 
 Stage 1 selector hardening is complete: the selector regression suite passes 10 exact section captures and stale/missing/ambiguous-target checks, and a fresh Empathy Studio inspection produced nine unique section/footer selectors.
 

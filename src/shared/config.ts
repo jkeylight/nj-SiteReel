@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { AppError } from './errors.js';
-import type { CaptureScript, CaptureStep, InspectionResult, OutputProfile, ProfileName, SectionTarget, StillCaptureConfig, StillFocalPosition, StillImageFormat, StillSlideConfig, ViewportConfig } from './types.js';
+import type { CaptureScript, CaptureStep, InspectionResult, OutputProfile, ProfileName, SectionTarget, StillCaptureConfig, StillFocalPosition, StillImageFormat, StillSlideConfig, StudioEndingConfig, ViewportConfig } from './types.js';
 import { withInspectionTargets } from './section-targets.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -202,6 +202,7 @@ export function validateCaptureScript(value: unknown): CaptureScript {
   }
   if (value.stills !== undefined) script.stills = validateStills(value.stills, ids);
   if (value.sectionTargets !== undefined) script.sectionTargets = validateSectionTargets(value.sectionTargets);
+  if (value.studioEnding !== undefined) script.studioEnding = validateStudioEnding(value.studioEnding);
   return script;
 }
 
@@ -216,6 +217,27 @@ function validateSectionTargets(value: unknown): SectionTarget[] {
     selectors.add(selector);
     return { selector, fingerprint };
   });
+}
+
+function validateStudioEnding(value: unknown): StudioEndingConfig {
+  if (!isRecord(value)) invalid('studioEnding must be an object.');
+  if (typeof value.enabled !== 'boolean') invalid('studioEnding.enabled must be a boolean.');
+  const result: StudioEndingConfig = { enabled: value.enabled };
+  if (value.profile !== undefined) result.profile = requiredString(value.profile, 'studioEnding.profile');
+  if (value.carousel !== undefined) {
+    if (typeof value.carousel !== 'boolean') invalid('studioEnding.carousel must be a boolean.');
+    result.carousel = value.carousel;
+  }
+  if (value.reel !== undefined) {
+    if (typeof value.reel !== 'boolean') invalid('studioEnding.reel must be a boolean.');
+    result.reel = value.reel;
+  }
+  if (value.durationSeconds !== undefined) {
+    result.durationSeconds = numberValue(value.durationSeconds, 'studioEnding.durationSeconds', { min: 0.1 });
+    if (result.durationSeconds > 60) invalid('studioEnding.durationSeconds must not exceed 60 seconds.');
+  }
+  if (result.enabled && !result.profile) invalid('studioEnding.profile is required when studioEnding is enabled.');
+  return result;
 }
 
 export async function loadCaptureScript(path: string): Promise<CaptureScript> {

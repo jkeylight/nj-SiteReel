@@ -78,6 +78,32 @@ export async function encodeReel(framesDirectory: string, outputPath: string, fp
   ]);
 }
 
+export async function appendStudioEndCard(
+  inputPath: string,
+  endCardPath: string,
+  outputPath: string,
+  profile: OutputProfile,
+  fps: number,
+  durationSeconds: number,
+): Promise<void> {
+  assertExecutable('ffmpeg');
+  await mkdir(dirname(outputPath), { recursive: true });
+  const endFrames = Math.max(1, Math.round(durationSeconds * fps));
+  const scale = `scale=${profile.width}:${profile.height}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`;
+  const filter = `[0:v]${scale},setpts=PTS-STARTPTS[base];[1:v]${scale},fps=${fps},trim=end_frame=${endFrames},setpts=N/(${fps}*TB)[end];[base][end]concat=n=2:v=1:a=0[out]`;
+  await runProcess('ffmpeg', [
+    '-y', '-loglevel', 'error',
+    '-i', inputPath,
+    '-loop', '1', '-framerate', String(fps), '-i', endCardPath,
+    '-filter_complex', filter,
+    '-map', '[out]',
+    '-c:v', 'libx264', '-crf', '17', '-preset', 'medium',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
+    '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0',
+    '-movflags', '+faststart', '-an', outputPath,
+  ]);
+}
+
 export async function createContactSheet(inputPath: string, outputPath: string, durationSeconds?: number, fps = 30): Promise<void> {
   assertExecutable('ffmpeg');
   await mkdir(dirname(outputPath), { recursive: true });

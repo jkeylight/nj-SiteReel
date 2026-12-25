@@ -195,6 +195,41 @@ function selectedProfile() {
   return $('#profile').value;
 }
 
+function populateStudioEndingControls(script) {
+  const ending = script?.studioEnding;
+  $('#studio-ending').value = ending?.enabled ? 'empathy-studio' : 'off';
+  $('#studio-ending-profile').value = ending?.profile || './ending.json';
+  $('#studio-ending-duration').value = String(ending?.durationSeconds ?? 1.5);
+  $('#studio-ending-carousel').checked = ending?.carousel ?? true;
+  $('#studio-ending-reel').checked = ending?.reel ?? true;
+}
+
+function scriptWithStudioEndingControls(script) {
+  const enabled = $('#studio-ending').value === 'empathy-studio';
+  if (!enabled && !script.studioEnding) return script;
+  const duration = Number($('#studio-ending-duration').value);
+  return {
+    ...script,
+    studioEnding: {
+      ...(script.studioEnding ?? {}),
+      enabled,
+      ...(enabled ? { profile: $('#studio-ending-profile').value.trim() || './ending.json' } : {}),
+      carousel: $('#studio-ending-carousel').checked,
+      reel: $('#studio-ending-reel').checked,
+      ...(enabled ? { durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : 1.5 } : {}),
+    },
+  };
+}
+
+function updateStudioEndingEditor() {
+  try {
+    const script = scriptWithStudioEndingControls(parseEditorScript());
+    $('#script-editor').value = JSON.stringify(script, null, 2);
+  } catch (error) {
+    showError(error);
+  }
+}
+
 function populateSetup() {
   if (!state.script) return;
   const profile = state.project?.lastProfile ?? 'instagram-reel';
@@ -204,6 +239,7 @@ function populateSetup() {
   $('#viewport').value = viewport.width === 1440 && viewport.height === 900 ? 'desktop' : viewport.width === 360 && viewport.height === 640 && viewport.deviceScaleFactor === 3 ? 'mobile' : 'custom';
   $('#fps').value = String(state.script.fps);
   $('#script-editor').value = JSON.stringify(state.script, null, 2);
+  populateStudioEndingControls(state.script);
   $('#mode-description').textContent = modeDescriptions[$('#mode').value] ?? modeDescriptions['Full-page cinematic scroll'];
 }
 
@@ -414,7 +450,8 @@ function renderValidation(container, result) {
     return;
   }
   const validations = Array.isArray(result.validation) ? result.validation : [result.validation];
-  for (const validation of validations) {
+  const endingValidation = state.run?.result?.endingValidation;
+  for (const validation of [...validations, ...(endingValidation ? [endingValidation] : [])]) {
     for (const check of validation.checks ?? []) {
       container.append(element('li', check.passed ? 'success' : 'warning', `${check.passed ? 'PASS' : 'FAIL'} · ${check.name}: expected ${check.expected}, got ${check.actual}`));
     }
@@ -447,6 +484,12 @@ function renderResults(run) {
     video.preload = 'metadata';
     video.src = runFileUrl(run.runId, output.file);
     preview.append(video);
+    const ending = result.manifest.studioEnding;
+    if (ending) {
+      addMetric(metrics, `${ending.width} × ${ending.height}`, 'native ending dimensions');
+      if (ending.durationSeconds) addMetric(metrics, `${ending.durationSeconds} s`, 'end-card hold');
+      addResultLink(preview, 'Open native studio end-card', runFileUrl(run.runId, ending.file));
+    }
   } else if (result?.manifest?.outputs) {
     const outputs = result.manifest.outputs;
     const fullPage = outputs.find((output) => output.kind === 'full-page');
@@ -597,6 +640,12 @@ function bindEvents() {
   $('#refresh-inspection').addEventListener('click', () => inspectCurrentProject(true));
   $('#setup-button').addEventListener('click', () => { populateSetup(); show($('#setup-panel'), true); $('#setup-panel').scrollIntoView({ behavior: 'smooth' }); });
   $('#mode').addEventListener('change', () => { $('#mode-description').textContent = modeDescriptions[$('#mode').value]; });
+  for (const id of ['studio-ending', 'studio-ending-profile', 'studio-ending-duration', 'studio-ending-carousel', 'studio-ending-reel']) {
+    $(`#${id}`).addEventListener('change', updateStudioEndingEditor);
+  }
+  $('#script-editor').addEventListener('change', () => {
+    try { populateStudioEndingControls(parseEditorScript()); } catch (error) { showError(error); }
+  });
   $('#apply-mode').addEventListener('click', applyModeTemplate);
   $('#save-configuration').addEventListener('click', () => saveConfiguration().catch(showError));
   $('#preview-button').addEventListener('click', previewFraming);

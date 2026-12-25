@@ -128,6 +128,30 @@ export interface SectionTarget {
   fingerprint: string;
 }
 
+export interface StudioIdentity {
+  name: string;
+  website: string;
+  email: string;
+  phones: string[];
+}
+
+export interface StudioEndingConfig {
+  enabled: boolean;
+  profile?: string;
+  carousel?: boolean;
+  reel?: boolean;
+  durationSeconds?: number;
+}
+
+export interface StudioEndingManifest {
+  type: 'carousel-contact' | 'reel-end-card';
+  file: string;
+  sourceFile?: string;
+  width: number;
+  height: number;
+  durationSeconds?: number;
+}
+
 export interface CaptureScript {
   url: string;
   viewport: ViewportConfig;
@@ -136,6 +160,7 @@ export interface CaptureScript {
   cover?: CoverConfig;
   stills?: StillCaptureConfig;
   sectionTargets?: SectionTarget[];
+  studioEnding?: StudioEndingConfig;
 }
 
 export interface OutputProfile {
@@ -230,6 +255,8 @@ export interface ExportManifest {
     bytes: number;
   };
   validation: ValidationResult;
+  studioEnding?: StudioEndingManifest;
+  endingValidation?: ValidationResult;
   warnings: string[];
 }
 
@@ -250,6 +277,7 @@ export interface StillManifestOutput {
   tileOverlapCss?: number;
   tiles?: StillTile[];
   slice?: { index: number; top: number; height: number; overlap: number };
+  role?: 'studio-contact';
 }
 
 export interface StillExportManifest {
@@ -267,5 +295,6 @@ export interface StillExportManifest {
   hiddenSelectors?: string[];
   outputs: StillManifestOutput[];
   validation: ValidationResult[];
+  studioEnding?: StudioEndingManifest;
   warnings: string[];
 }

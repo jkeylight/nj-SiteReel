@@ -5,6 +5,7 @@ import { CaptureController } from '../capture/controller.js';
 import { writeFailureReport } from './failure-report.js';
 import { createImageContactSheet, convertStill, exportCarouselSlide, sliceFullPage, stitchFullPageTiles, stillExtension } from '../export/stills.js';
 import { probeImage } from '../export/ffmpeg.js';
+import { loadStudioEnding, renderStudioEnding } from '../export/studio-ending.js';
 import { getOutputProfile } from '../shared/config.js';
 import { AppError } from '../shared/errors.js';
 import { emitProgress, type ProgressCallback } from '../shared/progress.js';
@@ -17,6 +18,7 @@ import type {
   StillImageFormat,
   StillManifestOutput,
   StillTile,
+  StudioEndingManifest,
   ValidationResult,
 } from '../shared/types.js';
 import { validateImage } from '../validation/validate.js';
@@ -98,6 +100,7 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
   if (profileName === 'full-screen' && slides.length === 0 && !stills.fullPage) {
     throw new AppError('invalid_script', 'Full-screen capture requires stills.slides or stills.fullPage.');
   }
+  const studioEnding = profileName === 'instagram-carousel' ? await loadStudioEnding(script, scriptPath) : undefined;
 
   const outputDirectory = resolve(options.outPath);
   const manifestPath = join(outputDirectory, 'manifest.json');
@@ -114,6 +117,10 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
   if (profileName === 'full-screen' && stills.fullPage) {
     plannedFiles.push(join(outputDirectory, 'full-page', `full-page.${stillExtension(outputFormat(profile, stills.fullPage.format))}`));
   }
+  const contactFormat = outputFormat(profile);
+  const contactFile = join(slideDirectory, `slide-${String(slides.length + 1).padStart(3, '0')}.${stillExtension(contactFormat)}`);
+  const contactSourceFile = join(outputDirectory, 'ending', 'studio-contact.png');
+  if (profileName === 'instagram-carousel' && studioEnding?.carousel) plannedFiles.push(contactFile, contactSourceFile);
   if (!overwrite) {
     for (const file of plannedFiles) {
       if (await exists(file)) throw new AppError('invalid_script', `Output already exists: ${file}`, 'Choose another output directory or pass --overwrite explicitly.');
@@ -153,6 +160,7 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
   }
 
   await emitProgress(onProgress, { stage: 'encoding', message: 'Exporting still images and contact sheet.' });
+  let studioEndingManifest: StudioEndingManifest | undefined;
   const outputs: StillManifestOutput[] = [];
   const validationInputs: ValidationInput[] = [];
   const contactInputs: string[] = [];
@@ -236,6 +244,18 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
     }
   }
 
+  if (profileName === 'instagram-carousel' && studioEnding?.carousel) {
+    const source = await renderStudioEnding(studioEnding.identity, contactSourceFile, { width: profile.width, height: profile.height });
+    await convertStill(source.file, contactFile, contactFormat);
+    outputs.push(await manifestOutput(contactFile, 'studio-contact', 'slide', { role: 'studio-contact' }));
+    validationInputs.push(
+      { file: source.file, profile, dimensions: { width: profile.width, height: profile.height }, format: 'png' },
+      { file: contactFile, profile, dimensions: { width: profile.width, height: profile.height }, format: contactFormat },
+    );
+    contactInputs.push(contactFile);
+    studioEndingManifest = { type: 'carousel-contact', file: contactFile, sourceFile: source.file, width: profile.width, height: profile.height };
+  }
+
   if (outputs.length === 0 || contactInputs.length === 0) {
     throw new AppError('frame_capture_failed', 'No still outputs were produced.', 'Check the stills configuration and capture report.');
   }
@@ -265,11 +285,12 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
     ...(capture.hiddenSelectors ? { hiddenSelectors: capture.hiddenSelectors } : {}),
     outputs,
     validation: validations,
+    ...(studioEndingManifest ? { studioEnding: studioEndingManifest } : {}),
     warnings,
   };
   const captureReportPath = join(outputDirectory, 'capture-report.json');
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  await writeFile(captureReportPath, `${JSON.stringify({ runId, status, capture, validation: validations, warnings }, null, 2)}\n`, 'utf8');
+  await writeFile(captureReportPath, `${JSON.stringify({ runId, status, capture, validation: validations, ...(studioEndingManifest ? { studioEnding: studioEndingManifest } : {}), warnings }, null, 2)}\n`, 'utf8');
   if (valid) await rm(join(outputDirectory, '.tmp', runId), { recursive: true, force: true });
   log(status === 'failed' ? `Still capture failed validation: ${outputDirectory}` : status === 'completed_with_warnings' ? `Still capture complete with warnings: ${outputDirectory}` : `Still capture complete: ${outputDirectory}`);
   log(`Outputs: ${outputs.length}`);

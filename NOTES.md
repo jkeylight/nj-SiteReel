@@ -1,6 +1,6 @@
 # Notes
 
-Status: Reel, carousel, full-screen CLI profiles, the production loopback GUI, and exact section-selector hardening have verified local artifacts. Contact endings, Website DNA/no-repeat records, further reliability work, and external phone/Instagram review remain pending.
+Status: Reel, carousel, full-screen CLI profiles, the production loopback GUI, exact section-selector hardening, and optional studio contact endings have verified local artifacts. Website DNA/no-repeat records, further reliability work, and external phone/Instagram review remain pending.
 
 ## Empathy Studio — Vercel design studio
 
@@ -41,6 +41,13 @@ Evidence: `out/spikes/inspection.json`, `out/spikes/framing/`, `out/spikes/captu
 - The full suite passed after integration: configuration, stills, failure paths, cancellation, prototype UI, production GUI, build, and typecheck. Target console 400s and the aborted `ambient.mp3` request remain known warnings, not warning-free approvals.
 - GUI verification artifacts are under `projects/gui-verification/`, `projects/gui-carousel-verification/`, and `projects/gui-fullscreen-verification/`; screenshots and validation summaries are under `out/gui-*`.
 
+## Studio contact ending observations
+
+- `projects/empathy-studio/ending.json` holds the approved Empathy Studio identity details. The existing capture script includes the same optional ending configuration with `enabled: false`, so current unbranded workflows remain unchanged until explicitly enabled.
+- The native component uses local editorial HTML/CSS at exact export dimensions. It does not screenshot a separate contact website or cover captured website content.
+- `npm run test:studio-ending` passed: a dedicated final 1080×1350 contact slide, a native 1080×1920 Reel end-card, a combined 1.7-second MP4 with valid decode, exact contact details, disabled branding, and output protection. A PSNR check confirmed that the appended video segment contains the generated end-card.
+- The production GUI test enables the ending through the actual controls and successfully exports both a contact-slide carousel and an end-card Reel. Carousel and Reel switches can be disabled independently; full-screen raw captures are not branded.
+
 ## Selector hardening observations
 
 - The old inspector emitted the same `section` selector for multiple elements, and capture used `.first()`. New inspections verify a unique selector for every emitted section and store a fingerprint for stale-target detection.
@@ -51,11 +58,10 @@ Evidence: `out/spikes/inspection.json`, `out/spikes/framing/`, `out/spikes/captu
 
 ## Next-session checklist
 
-1. Stage 2: implement the optional Empathy Studio contact ending and dedicated final contact slide/end-card, with a switch for non-Empathy projects.
-2. Stage 3: implement persistent local Website DNA and no-repeat records with override warnings.
-3. Stage 4: investigate target HTTP 400/audio warnings, classify failures accurately, and add safe reliability checks.
-4. Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
-5. Continue human review of framing, typography clipping, motion, and full-page slice boundaries. Automated checks cannot establish aesthetic quality.
-6. A native desktop shell remains optional; the current GUI is deliberately a loopback local client.
+1. Stage 3: implement persistent local Website DNA and no-repeat records with override warnings.
+2. Stage 4: investigate target HTTP 400/audio warnings, classify failures accurately, and add safe reliability checks.
+3. Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
+4. Continue human review of framing, typography clipping, motion, and full-page slice boundaries. Automated checks cannot establish aesthetic quality.
+5. A native desktop shell remains optional; the current GUI is deliberately a loopback local client.
 
-The folder is a Git repository. GUI integration was pushed previously; Stage 1 selector hardening is maintained as an independent local commit, and later stages remain pending.
+The folder is a Git repository. Stage 1 selector hardening is pushed separately; Stage 2 contact-ending work is maintained as an independent commit, and later stages remain pending.
