@@ -114,7 +114,26 @@ try {
   await page.locator('#inspect-button').click();
   await page.waitForFunction(() => document.querySelector('#activity-title')?.textContent === 'Inspection ready', null, { timeout: 30_000 });
   const reelProject = await page.locator('#project-selector').inputValue();
+  await page.locator('#setup-button').click();
+  assert.match(await page.locator('#timeline-status').innerText(), /10\.0 seconds/);
+  const defaultTimeline = await page.evaluate(() => {
+    const script = JSON.parse(document.querySelector('#script-editor').value);
+    return {
+      duration: script.steps.reduce((total, step) => total + (step.wait ?? step.duration ?? 0), 0),
+      steps: script.steps,
+    };
+  });
+  assert.equal(defaultTimeline.duration, 10000);
+  assert.ok(defaultTimeline.steps.some((step) => typeof step.scrollBy === 'number' && step.scrollBy > 0));
+  await page.locator('#apply-mode').click();
+  const templateScrollDistances = await page.evaluate(() => {
+    const script = JSON.parse(document.querySelector('#script-editor').value);
+    return script.steps.filter((step) => typeof step.scrollBy === 'number').map((step) => step.scrollBy);
+  });
+  assert.equal(templateScrollDistances.length, 3);
+  assert.ok(templateScrollDistances.every((distance) => distance > 0));
   await configure(reelProject, 'instagram-reel', baseScript([{ id: 'settle', wait: 100 }]));
+  assert.match(await page.locator('#timeline-status').innerText(), /short timeline/);
   const reelStart = await previewAndStart(reelProject);
   const reelRun = await waitForResults();
   assert.ok(['completed', 'completed_with_warnings'].includes(reelRun.status));

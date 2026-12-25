@@ -46,7 +46,7 @@ Successful exports write a manifest, capture report, contact sheet, and validati
 
 Scripts are JSON files with a URL, mobile viewport, frame rate, and an ordered list of steps. Every step needs a unique `id`. Supported steps include `wait`, `scrollTo`, `scrollBy`, `hover`, `click`, `tap`, and `waitForSelector`.
 
-For the Empathy Studio target, use a 360×640 CSS viewport with `deviceScaleFactor: 3` to produce 1080×1920 frames. Total duration is the sum of step durations; avoid a separate mismatched `duration` field. Prefer stable IDs, `data-reel`/`data-section` attributes, and semantic selectors over generated class names.
+For the Empathy Studio target, use a 360×640 CSS viewport with `deviceScaleFactor: 3` to produce 1080×1920 frames. Total duration is the sum of step durations; avoid a separate mismatched `duration` field. New GUI projects default to a 10-second full-page timeline (1 second settle, three explicit 2-second `scrollBy` steps, 3 seconds hold). Applying the full-page template uses the inspected document height to choose the scroll distance. The setup panel shows the computed duration and frame count and warns when a script is shorter than 3 seconds. Prefer stable IDs, `data-reel`/`data-section` attributes, and semantic selectors over generated class names.
 
 Inspection now gives every discovered section a verified unique selector and a target fingerprint. Explicit capture attributes and IDs are preferred, followed by semantic tags and a verified structural-path fallback for elements without stable attributes. Likely content divs are supported, while decorative/layout wrappers are excluded and shadow-DOM candidates are skipped with diagnostics. GUI-saved scripts retain `sectionTargets`; CLI loading also restores fingerprints from a matching sibling `inspection.json`.
 
@@ -78,7 +78,13 @@ The ending is an application-owned editorial HTML/CSS component rendered locally
 
 ## Desktop GUI
 
-Run the local production workspace with `npm run gui`, or start the built server with `node dist/cli/main.js gui --port 4173 --open`. The server binds only to `127.0.0.1`; open the printed local URL in a browser.
+Run the local production workspace with `npm run gui`, or start the built server with `node dist/cli/main.js gui --port 4173 --open`. The server binds only to `127.0.0.1`; open the printed local URL in a browser. The offline [HTML usage tutorial](ui/app/tutorial.html) is also linked from the app and is available at `/tutorial.html`.
+
+### Windows double-click shortcut
+
+On the current PC, double-click **nj-reels GUI** on the Desktop to launch the app without Bash. The shortcut starts the installed Node.js executable with `dist/cli/main.js gui --port 0 --open` from the project directory. The included `nj-reels-gui.cmd` is a fallback launcher with Node.js checks and a build fallback. Port `0` makes the server select an available loopback port, avoiding conflicts with an existing GUI instance.
+
+To pin the shortcut, right-click **nj-reels GUI** on the Desktop and choose **Pin to Start**. Windows may require this manual step; a Start Menu program entry alone is not a pinned tile.
 
 The GUI connects the real inspection, capture, export, and validation services. It supports editable JSON configuration, real framing previews, Reel/carousel/full-screen runs, live progress and cancellation, manifests and quality reports, local export search, persistent settings, and diagnostic logs. Projects use `capture.json` as the reproducible source of truth, with optional `project.json` and `inspection.json` metadata. Runs are separated by project, profile, and run ID. Settings are stored in `out/gui/settings.json`.
 

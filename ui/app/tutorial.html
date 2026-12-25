@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nj-reels — HTML usage tutorial</title>
+  <style>
+    :root{--paper:#f4f1ea;--deep:#ebe6dc;--ink:#1e1d1b;--muted:#777168;--line:#d7d0c5;--accent:#712f36;--soft:#eadbd9;--gold:#d7bd83}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 Arial,Helvetica,sans-serif}
+    a{color:var(--accent);text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .hero{background:var(--ink);color:var(--paper);padding:54px max(24px,calc((100% - 1040px)/2)) 42px}
+    .hero .eyebrow{color:var(--gold)}h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.035em}h1{font-size:clamp(36px,6vw,66px);line-height:1.02;max-width:850px;margin:0 0 18px}h2{font-size:30px;line-height:1.15;margin:0 0 14px}h3{font-size:21px;margin:0 0 10px}p{max-width:760px}.lede{font-size:18px;color:#d8d0c4;max-width:720px}.eyebrow{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin:0 0 12px}.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}.badge{border:1px solid #5c5952;border-radius:999px;padding:5px 11px;font-size:12px;color:#e8e0d4}
+    .toc{display:flex;gap:8px 18px;flex-wrap:wrap;padding:18px max(24px,calc((100% - 1040px)/2));background:var(--deep);border-bottom:1px solid var(--line);font-size:13px}.toc a{text-decoration:none;font-weight:700}
+    main{max-width:1040px;margin:0 auto;padding:34px 24px 50px}section{ padding:28px 0;border-bottom:1px solid var(--line)}section:last-child{border-bottom:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.card{background:rgba(255,255,255,.38);border:1px solid var(--line);border-radius:6px;padding:20px}.card p:last-child{margin-bottom:0}.flow{display:inline-block;background:var(--soft);border-radius:5px;padding:10px 14px;font-weight:700;letter-spacing:.02em}.steps{padding-left:24px}.steps li{margin:0 0 14px;padding-left:5px}.steps li::marker{color:var(--accent);font-weight:700}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{background:var(--deep);border-radius:3px;padding:2px 5px;font-size:.92em}pre{overflow:auto;background:var(--ink);color:#f4f1ea;border-radius:6px;padding:18px;line-height:1.55}pre code{background:transparent;padding:0;color:inherit}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:11px 10px}th{color:var(--accent);font-size:12px;letter-spacing:.06em;text-transform:uppercase}.note{border-left:3px solid var(--gold);background:#f0e8d9;padding:14px 16px;margin:18px 0}.warning{border-left-color:var(--accent);background:var(--soft)}.small{font-size:13px;color:var(--muted)}.checklist{list-style:none;padding:0}.checklist li{margin:9px 0;padding-left:25px;position:relative}.checklist li:before{content:'✓';position:absolute;left:0;color:#41634b;font-weight:700}.footer{max-width:1040px;margin:0 auto;padding:22px 24px 40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+    @media(max-width:700px){.grid{grid-template-columns:1fr}.hero{padding-top:38px}main{padding-top:20px}h2{font-size:26px}th,td{padding:9px 6px}}
+    @media print{body{background:white;color:black}.hero{background:white;color:black;padding:20px 0}.hero .lede,.badge{color:black}.badge{border-color:#999}.toc{display:none}main{max-width:none;padding:10px 0}.card{background:white}pre{background:#eee;color:black;border:1px solid #ccc}.footer{padding:10px 0}a{color:black}}
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">nj-reels / field guide</p>
+    <h1>Use the local capture workspace.</h1>
+    <p class="lede">A practical guide to inspecting a website, framing a capture, exporting social assets, and reviewing the results—without a cloud service or AI.</p>
+    <div class="badges"><span class="badge">Offline application</span><span class="badge">Local projects</span><span class="badge">Real Chromium capture</span><span class="badge">HTML guide</span></div>
+  </header>
+  <nav class="toc" aria-label="Tutorial sections">
+    <a href="#start">Start</a><a href="#inspect">Inspect</a><a href="#setup">Set up</a><a href="#sections">Sections</a><a href="#run">Preview &amp; run</a><a href="#ending">Contact ending</a><a href="#review">Review</a><a href="#settings">Settings</a><a href="#troubleshooting">Troubleshooting</a><a href="#cli">CLI</a>
+  </nav>
+  <main>
+    <section id="start">
+      <p class="eyebrow">01 / Before you begin</p>
+      <h2>Start the app locally</h2>
+      <p>nj-reels uses Node.js, Playwright Chromium, FFmpeg, and ffprobe. The application itself is local-first; the website you inspect must be reachable from your computer.</p>
+      <div class="grid">
+        <div class="card"><h3>Requirements</h3><ul class="steps"><li>Node.js 20 or newer</li><li>FFmpeg and ffprobe on <code>PATH</code></li><li>Playwright Chromium</li></ul></div>
+        <div class="card"><h3>Install and launch</h3><pre><code>npm install
+npx playwright install chromium
+npm run gui</code></pre><p class="small">Open the printed loopback address, normally <code>http://127.0.0.1:4173</code>. This guide is available at <code>/tutorial.html</code>.</p></div>
+      </div>
+      <p class="note"><strong>Windows shortcut:</strong> On the current PC, double-click <strong>nj-reels GUI</strong> on the Desktop to launch without Bash. The included <code>nj-reels-gui.cmd</code> is a fallback launcher; both use an automatically available loopback port. To pin the shortcut, right-click it and choose <strong>Pin to Start</strong>. Windows may require this manual step.</p>
+      <p class="flow">URL → Inspect → Setup → Preview → Run → Review</p>
+      <p class="note">No account, analytics, cloud renderer, AI model, or social publishing is used. Capture can be slower than real time because the app records deterministic browser frames.</p>
+    </section>
+
+    <section id="inspect">
+      <p class="eyebrow">02 / New Capture</p>
+      <h2>Create and inspect a project</h2>
+      <ol class="steps">
+        <li>Open <strong>New Capture</strong>.</li>
+        <li>Enter a project name and an absolute <code>http://</code> or <code>https://</code> website URL.</li>
+        <li>Optionally choose a viewport profile, then click <strong>Inspect website</strong>.</li>
+        <li>Wait for <strong>Inspection ready</strong>. Review document height, detected sections, fonts, images, fixed elements, and browser/network warnings.</li>
+      </ol>
+      <p>Use the <strong>Local project</strong> dropdown to reopen a saved project. <code>capture.json</code> is the reproducible script; <code>inspection.json</code> stores the latest inspection and section targets.</p>
+      <p class="note warning"><strong>Legacy inspection?</strong> If a project was inspected before unique selectors and fingerprints were added, refresh the inspection before choosing a section. The GUI will ask you to do this rather than risk an ambiguous capture.</p>
+    </section>
+
+    <section id="setup">
+      <p class="eyebrow">03 / Capture setup</p>
+      <h2>Choose the output and framing</h2>
+      <p>Continue to <strong>Capture setup</strong>. Mode templates are editable starting points, not commands that run by themselves. Review the JSON before saving.</p>
+      <table><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody>
+        <tr><td>Capture mode</td><td>Full-page scroll, selected sections, one section, hero, interactions, or full-page still capture.</td></tr>
+        <tr><td>Output profile</td><td>Instagram Reel at 1080×1920, Instagram Carousel at 1080×1350, or source-proportion full-screen stills.</td></tr>
+        <tr><td>Viewport</td><td>Mobile 360×640 at 3×, desktop source, or the configured custom viewport.</td></tr>
+        <tr><td>Frame rate</td><td>Defaults to 30 fps; 60 fps is available when the motion and export need it.</td></tr>
+      </tbody></table>
+      <p>New projects start with a 10-second full-page timeline: 1 second to settle, three explicit 2-second `scrollBy` steps, and 3 seconds to hold. Applying the full-page template uses the inspected document height to choose the scroll distance. The <strong>Timeline</strong> readout shows the computed seconds and frame count; scripts shorter than 3 seconds are marked for review before running.</p>
+      <p>Use <strong>Apply mode template</strong> to generate steps, then edit the JSON for precise selectors, waits, scrolling, or interactions. Save the configuration before previewing.</p>
+    </section>
+
+    <section id="sections">
+      <p class="eyebrow">04 / Exact section targeting</p>
+      <h2>Select the section you actually want</h2>
+      <ol class="steps">
+        <li>In the inspection panel, choose a section from <strong>Section for framing and templates</strong>.</li>
+        <li>For <strong>Single section</strong> or <strong>Interaction sequence</strong>, a section must be selected. For <strong>Selected sections</strong>, the template uses inspected sections in order.</li>
+        <li>Apply the mode and check that the generated scroll and still selectors match the chosen inspection entry.</li>
+      </ol>
+      <p>New inspections generate a unique selector and fingerprint for every emitted section. Capture requires exactly one matching element. It never silently chooses the first match when a selector is ambiguous.</p>
+      <table><thead><tr><th>Message</th><th>What to do</th></tr></thead><tbody>
+        <tr><td><code>missing_selector</code></td><td>The target is absent. Re-inspect and update the script; do not substitute another section.</td></tr>
+        <tr><td><code>ambiguous_selector</code></td><td>The selector matches multiple elements. Choose a current inspected section or add a stable capture attribute/ID.</td></tr>
+        <tr><td><code>stale_selector</code></td><td>The page changed after inspection. Refresh and review the section before capturing.</td></tr>
+      </tbody></table>
+    </section>
+
+    <section id="run">
+      <p class="eyebrow">05 / Preview and capture</p>
+      <h2>Check the real crop before running</h2>
+      <ol class="steps">
+        <li>Click <strong>Preview framing</strong>. The app takes a real browser screenshot and applies the existing crop exporter.</li>
+        <li>Choose a focal area: Centre, Top, Bottom, or Manual focal point with X/Y values from 0 to 1.</li>
+        <li>Toggle the Instagram safe-zone guides if you want a visual reference. They are preview guides, not burned into the export.</li>
+        <li>Click <strong>Run capture</strong> and watch the stage, current step, and frame/still counts.</li>
+      </ol>
+      <p><strong>Cancel</strong> asks for confirmation. Partial diagnostics may be preserved, but a cancelled run is not a validated final export.</p>
+      <p class="note">A framing preview is a real source image, not a simulated layout. Review typography, focal position, clipping, and safe zones before approving the final asset.</p>
+    </section>
+
+    <section id="ending">
+      <p class="eyebrow">06 / Optional studio ending</p>
+      <h2>Add a contact slide or Reel end-card</h2>
+      <p>Branding is off by default. In Capture setup, choose <strong>Empathy Studio contact ending</strong> to opt in. The identity profile defaults to <code>./ending.json</code>, relative to the project’s <code>capture.json</code>.</p>
+      <pre><code>{
+  "name": "Empathy Studio",
+  "website": "www.empathystudios.com",
+  "email": "info@empathystudios.com",
+  "phones": ["+91 9833274306", "+91 9833274305"]
+}</code></pre>
+      <p>Use the independent checkboxes for the <strong>carousel contact slide</strong> and <strong>Reel closing end-card</strong>. Set the Reel hold in seconds; the default is 1.5. Choose <strong>Off</strong> to disable branding for any project.</p>
+      <p>The ending is an application-owned editorial component rendered locally at exact export dimensions. It is not a screenshot of a contact website and does not cover or rewrite captured website content. Full-screen raw captures remain unbranded.</p>
+    </section>
+
+    <section id="review">
+      <p class="eyebrow">07 / Results and exports</p>
+      <h2>Review what was actually produced</h2>
+      <ul class="checklist">
+        <li>Check the run status: completed, completed with warnings, failed, partial, or cancelled.</li>
+        <li>Review actual dimensions, duration, frame rate, codec, pixel format, and color tags.</li>
+        <li>Play the Reel preview or open the carousel contact sheet and individual output links.</li>
+        <li>Open the manifest/report for the complete local record. Native ending assets and their validation are included when configured.</li>
+      </ul>
+      <p>Open <strong>Exports</strong> to search local manifests and reports by project, profile, status, or directory. Use the row to open the primary output, folder, or manifest/report.</p>
+      <p class="note warning">Known target console 400 responses and an aborted <code>ambient.mp3</code> request may produce <code>completed_with_warnings</code>. Technical validation does not replace human framing review, a physical-phone check, or a private Instagram upload review.</p>
+    </section>
+
+    <section id="settings">
+      <p class="eyebrow">08 / Local settings</p>
+      <h2>Manage paths, defaults, and diagnostics</h2>
+      <p>Open <strong>Settings</strong> to change the local project directory, output root, default frame rate, default viewport, and diagnostic log level. FFmpeg, ffprobe, and Chromium detection appear beside the controls.</p>
+      <p>Settings are saved locally in <code>out/gui/settings.json</code>. The diagnostic log is available in the same panel. GUI runs are separated by project, profile, and run ID; existing CLI outputs are protected unless <code>--overwrite</code> is explicitly supplied.</p>
+    </section>
+
+    <section id="troubleshooting">
+      <p class="eyebrow">09 / Recovery</p>
+      <h2>Common problems</h2>
+      <table><thead><tr><th>Problem</th><th>Recovery</th></tr></thead><tbody>
+        <tr><td>Chromium could not be launched</td><td>Run <code>npx playwright install chromium</code> and restart the app.</td></tr>
+        <tr><td>FFmpeg or ffprobe is unavailable</td><td>Install them and ensure both commands are on <code>PATH</code>.</td></tr>
+        <tr><td>Intro loader does not hide</td><td>Wait for the site intro or adjust the capture/readiness strategy; do not capture a masked preloader.</td></tr>
+        <tr><td>Output already exists</td><td>Choose another output directory. For CLI runs, use <code>--overwrite</code> only when replacement is intentional.</td></tr>
+        <tr><td>Website changed after inspection</td><td>Refresh inspection, review selectors/fingerprints, and save the configuration again.</td></tr>
+      </tbody></table>
+    </section>
+
+    <section id="cli">
+      <p class="eyebrow">10 / Command-line alternative</p>
+      <h2>Use the same engine from the CLI</h2>
+      <pre><code>npm run build
+node dist/cli/main.js inspect --url https://empathy-studio.vercel.app/ --out ./projects/empathy-studio/inspection.json
+node dist/cli/main.js capture --script ./projects/empathy-studio/capture.json --profile instagram-reel --out ./projects/empathy-studio/exports/final/
+node dist/cli/main.js capture --script ./projects/empathy-studio/capture.json --profile instagram-carousel --out ./projects/empathy-studio/exports/carousel/
+node dist/cli/main.js capture --script ./projects/empathy-studio/capture.json --profile full-screen --out ./projects/empathy-studio/exports/full-screen/
+node dist/cli/main.js validate --input ./projects/empathy-studio/exports/final/empathy-studio.vercel.app-reel.mp4 --profile instagram-reel</code></pre>
+      <p>To start the GUI from the built CLI, use <code>node dist/cli/main.js gui --port 4173 --open</code>.</p>
+    </section>
+
+    <section id="verify">
+      <p class="eyebrow">11 / Verification</p>
+      <h2>Run the local checks</h2>
+      <pre><code>npm test
+npm run typecheck
+npm run build
+npm run test:stills
+npm run test:failures
+npm run test:cancellation
+npm run test:ui
+npm run test:gui
+npm run test:selectors
+npm run test:studio-ending</code></pre>
+      <p class="small">Browser tests use Playwright Chromium. Still and video tests also use the system FFmpeg/ffprobe installation. Real target-site and physical-phone aesthetic approval remain separate human review steps.</p>
+    </section>
+  </main>
+  <footer class="footer">nj-reels HTML usage tutorial · Local-first capture and export · Keep this file with the app for offline reference.</footer>
+</body>
+</html>

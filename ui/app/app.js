@@ -225,6 +225,7 @@ function updateStudioEndingEditor() {
   try {
     const script = scriptWithStudioEndingControls(parseEditorScript());
     $('#script-editor').value = JSON.stringify(script, null, 2);
+    updateTimelineStatus(script);
   } catch (error) {
     showError(error);
   }
@@ -239,6 +240,7 @@ function populateSetup() {
   $('#viewport').value = viewport.width === 1440 && viewport.height === 900 ? 'desktop' : viewport.width === 360 && viewport.height === 640 && viewport.deviceScaleFactor === 3 ? 'mobile' : 'custom';
   $('#fps').value = String(state.script.fps);
   $('#script-editor').value = JSON.stringify(state.script, null, 2);
+  updateTimelineStatus(state.script);
   populateStudioEndingControls(state.script);
   $('#mode-description').textContent = modeDescriptions[$('#mode').value] ?? modeDescriptions['Full-page cinematic scroll'];
 }
@@ -251,9 +253,31 @@ function parseEditorScript() {
   }
 }
 
+function stepDurationMs(step) {
+  if (typeof step.wait === 'number') return step.wait;
+  if ('scrollTo' in step || 'scrollBy' in step) return step.duration ?? 1000;
+  if ('waitForSelector' in step) return step.duration ?? 1000;
+  return step.waitAfter ?? 0;
+}
+
+function timelineDurationMs(script) {
+  return (script.steps ?? []).reduce((total, step) => total + stepDurationMs(step), 0);
+}
+
+function updateTimelineStatus(script) {
+  const total = timelineDurationMs(script);
+  const fps = Number(script.fps) || 30;
+  const frames = Math.max(1, Math.round((total / 1000) * fps));
+  const short = total < 3000;
+  const status = $('#timeline-status');
+  status.textContent = `Timeline: ${(total / 1000).toFixed(1)} seconds · ${frames} frames at ${fps} fps${short ? ' — short timeline; review before running' : ''}`;
+  status.classList.toggle('warning', short);
+}
+
 async function saveConfiguration() {
   if (!state.project) throw new Error('Inspect or select a project before saving configuration.');
   const script = parseEditorScript();
+  updateTimelineStatus(script);
   const payload = {
     script,
     name: $('#project').value.trim(),
@@ -309,6 +333,9 @@ function applyModeTemplate() {
     const sections = state.inspection?.sections?.slice(0, 4) ?? [];
     const wait = (id, milliseconds) => ({ id, wait: milliseconds });
     const scroll = (id, target, duration = 1500) => ({ id, scrollTo: target, duration, easing: 'easeInOut' });
+    const scrollBy = (id, distance, duration = 2000) => ({ id, scrollBy: distance, duration, easing: 'easeInOut' });
+    const pageHeight = state.inspection?.document?.scrollHeight ?? 2400;
+    const scrollDistance = Math.max(100, Math.round((pageHeight - script.viewport.height) / 3));
     const mode = $('#mode').value;
     if ((mode === 'Single section' || mode === 'Interaction sequence') && !selector) {
       throw new Error('Select an inspected section before applying this mode.');
@@ -321,7 +348,13 @@ function applyModeTemplate() {
     else if (mode === 'Single section') steps = [scroll('scroll-section', selector), wait('hold-section', 600)];
     else if (mode === 'Interaction sequence') steps = [{ id: 'wait-section', waitForSelector: selector, duration: 1000 }, wait('hold-interaction', 500)];
     else if (mode === 'Selected sections') steps = [...sections.map((item, index) => scroll(`scroll-section-${index + 1}`, item.selector)), wait('hold-sections', 600)];
-    else steps = [wait('settle', 1000), scroll('scroll-main', 'main', 2000), wait('hold-end', 1000)];
+    else steps = [
+      wait('settle', 1000),
+      scrollBy('scroll-page-1', scrollDistance),
+      scrollBy('scroll-page-2', scrollDistance),
+      scrollBy('scroll-page-3', scrollDistance),
+      wait('hold-end', 3000),
+    ];
     script.steps = steps;
     const lastStep = steps[steps.length - 1].id;
     if ($('#profile').value === 'instagram-reel') {
@@ -341,6 +374,7 @@ function applyModeTemplate() {
       script.stills = stills;
     }
     $('#script-editor').value = JSON.stringify(script, null, 2);
+    updateTimelineStatus(script);
     $('#config-status').textContent = 'Template applied; review and save.';
   } catch (error) {
     showError(error);
@@ -643,6 +677,12 @@ function bindEvents() {
   for (const id of ['studio-ending', 'studio-ending-profile', 'studio-ending-duration', 'studio-ending-carousel', 'studio-ending-reel']) {
     $(`#${id}`).addEventListener('change', updateStudioEndingEditor);
   }
+  $('#script-editor').addEventListener('input', () => {
+    try { updateTimelineStatus(parseEditorScript()); } catch {
+      $('#timeline-status').textContent = 'Timeline: invalid JSON';
+      $('#timeline-status').classList.add('warning');
+    }
+  });
   $('#script-editor').addEventListener('change', () => {
     try { populateStudioEndingControls(parseEditorScript()); } catch (error) { showError(error); }
   });

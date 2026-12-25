@@ -37,6 +37,7 @@ h3 { font-size: 19px; margin: 0 0 8px; }
 p { margin: 0 0 14px; }
 .lede { color: var(--muted); max-width: 590px; font-size: 15px; }
 .local-banner { border: 1px solid #d5b9a5; background: #f3e5d8; color: #6c412e; padding: 10px 12px; border-radius: var(--radius); font-size: 12px; margin-bottom: 24px; }
+.local-banner a { color: inherit; font-weight: 700; margin-left: 6px; }
 .panel { border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255,255,255,.28); padding: 20px; margin-top: 20px; }
 .panel h3 { margin-bottom: 14px; }
 .field { display: grid; gap: 6px; margin-bottom: 15px; }

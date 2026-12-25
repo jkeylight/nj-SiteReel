@@ -175,7 +175,13 @@ export class ProjectStore {
       url: parsed.toString(),
       viewport,
       fps: input.fps,
-      steps: [{ id: 'settle', wait: 1000 }],
+      steps: [
+        { id: 'settle', wait: 1000 },
+        { id: 'scroll-page-1', scrollBy: 600, duration: 2000, easing: 'easeInOut' },
+        { id: 'scroll-page-2', scrollBy: 600, duration: 2000, easing: 'easeInOut' },
+        { id: 'scroll-page-3', scrollBy: 600, duration: 2000, easing: 'easeInOut' },
+        { id: 'hold-end', wait: 3000 },
+      ],
       stills: { slides: [{ id: 'opening', atStep: 'settle', focal: 'center' }] },
     });
     await writeFile(this.scriptPath(id), `${JSON.stringify(script, null, 2)}\n`, 'utf8');
