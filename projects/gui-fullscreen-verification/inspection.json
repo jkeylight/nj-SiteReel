@@ -1,0 +1,180 @@
+{
+  "url": "https://empathy-studio.vercel.app/",
+  "finalUrl": "https://empathy-studio.vercel.app/",
+  "title": "Empathy Studio — Emotion-Led Design",
+  "httpStatus": 200,
+  "inspectedAt": "2026-12-25T06:15:18.304Z",
+  "viewport": {
+    "width": 360,
+    "height": 640
+  },
+  "document": {
+    "scrollWidth": 360,
+    "scrollHeight": 5874
+  },
+  "sections": [
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 0,
+      "height": 680,
+      "width": 360,
+      "text": "✦We design forhow thingsfeel.See our workStart a project ↗Scroll"
+    },
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 733,
+      "height": 1077,
+      "width": 360,
+      "text": "Design that makespeople feel something.01Emotion firstBefore strategy, before aesthetics — we start by asking how we wan"
+    },
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 1810,
+      "height": 585,
+      "width": 360,
+      "text": "What we do01Brand IdentityLogo, color, type, language, guidelines↗02Web Design & DevDesign + Next.js build, GSAP animati"
+    },
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 2395,
+      "height": 390,
+      "width": 360,
+      "text": "60+Projects delivered4Years operating∞Passion for craft100%Remote-first"
+    },
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 2785,
+      "height": 663,
+      "width": 360,
+      "text": "Featured workView all ↗Photography · EditorialThe Face Never Lies2025Brand Identity · Web DesignBeyond the Mat2025Brand "
+    },
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 3449,
+      "height": 643,
+      "width": 360,
+      "text": "✦ Client workClick to visit live siteashtangahridaya.comVisit ↗Yoga · Brand IdentityAshtanga Hridaya2025bruntonindia.com"
+    },
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 4092,
+      "height": 910,
+      "width": 360,
+      "text": "✦ Start hereWhat do youneed?Select what you're looking for — we'll take it from there.◎✓Brand IdentityLogo, color, type,"
+    },
+    {
+      "tag": "section",
+      "id": null,
+      "selector": "section",
+      "top": 5002,
+      "height": 653,
+      "width": 360,
+      "text": "✦ Let's create somethingGot a vision?We'll make it breathe.Start a project ↗See our work"
+    },
+    {
+      "tag": "footer",
+      "id": null,
+      "selector": "footer",
+      "top": 5655,
+      "height": 219,
+      "width": 360,
+      "text": "Empathy©2025 Empathy Studio — Norman James. All rights reserved.WorkServicesAboutContact|PrivacyDisclaimerCancellation"
+    }
+  ],
+  "fonts": {
+    "status": "loaded",
+    "families": [
+      "Cormorant Garamond",
+      "Cormorant Garamond Fallback",
+      "BrittanySignature",
+      "Geist Mono",
+      "Great Vibes"
+    ]
+  },
+  "images": {
+    "count": 5,
+    "loaded": 2,
+    "failed": [
+      "https://empathy-studio.vercel.app/_next/image?url=%2Fimages%2Fshowcase%2FD002.jpg&w=1080&q=75",
+      "https://empathy-studio.vercel.app/_next/image?url=%2Fimages%2Fshowcase%2FD003.jpg&w=1080&q=75"
+    ]
+  },
+  "media": {
+    "videos": 0,
+    "canvases": 2
+  },
+  "fixedOrSticky": [
+    {
+      "tag": "div",
+      "id": null,
+      "position": "fixed",
+      "top": 0,
+      "height": 640,
+      "width": 360
+    },
+    {
+      "tag": "div",
+      "id": null,
+      "position": "fixed",
+      "top": -3,
+      "height": 6,
+      "width": 6
+    },
+    {
+      "tag": "div",
+      "id": null,
+      "position": "fixed",
+      "top": -19,
+      "height": 38,
+      "width": 38
+    },
+    {
+      "tag": "nav",
+      "id": null,
+      "position": "fixed",
+      "top": 0,
+      "height": 87,
+      "width": 360
+    },
+    {
+      "tag": "div",
+      "id": null,
+      "position": "fixed",
+      "top": 0,
+      "height": 640,
+      "width": 360
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "position": "fixed",
+      "top": 572,
+      "height": 44,
+      "width": 44
+    }
+  ],
+  "warnings": [
+    "2 image(s) failed to load during inspection.",
+    "3 browser/network error entries recorded; review before capture.",
+    "Inspection detection is advisory and does not guarantee capture success."
+  ],
+  "errors": [
+    "requestfailed: https://empathy-studio.vercel.app/ambient.mp3 net::ERR_ABORTED",
+    "console: Failed to load resource: the server responded with a status of 400 ()",
+    "console: Failed to load resource: the server responded with a status of 400 ()"
+  ]
+}

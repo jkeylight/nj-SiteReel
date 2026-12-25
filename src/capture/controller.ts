@@ -4,6 +4,7 @@ import type { Page } from 'playwright';
 import { AppError, toAppError } from '../shared/errors.js';
 import { browserMetadata, closePage, launchChromium, openPage } from '../shared/browser.js';
 import type { CaptureScript, CaptureStep, CaptureResult, FullPageStillConfig, ScrollByStep, ScrollToStep, StillCaptureOutput, StillCaptureResult, StillSlideConfig, StillTileCapture, ViewportConfig } from '../shared/types.js';
+import { emitProgress, type ProgressCallback } from '../shared/progress.js';
 import {
   advanceVirtualTime,
   captureScreenshot,
@@ -26,6 +27,7 @@ interface TimedStep {
 export interface CaptureControllerOptions {
   framesDirectory: string;
   coverOutput?: string;
+  onProgress?: ProgressCallback;
 }
 
 function isScrollStep(step: CaptureStep): step is ScrollToStep | ScrollByStep {
@@ -62,6 +64,14 @@ function buildTimeline(steps: CaptureStep[]): TimedStep[] {
 
 function timelineDuration(timeline: TimedStep[]): number {
   return timeline.reduce((total, item) => total + item.durationMs, 0);
+}
+
+function currentStepAt(timeline: TimedStep[], targetMs: number): string | undefined {
+  let current: string | undefined;
+  for (const timed of timeline) {
+    if (targetMs >= timed.startMs) current = timed.step.id;
+  }
+  return current;
 }
 
 function easingValue(value: number, easing: ScrollToStep['easing']): number {
@@ -355,6 +365,7 @@ export class CaptureController {
 
   async run(signal?: AbortSignal): Promise<CaptureResult> {
     if (signal?.aborted) throw new AppError('cancelled', 'Capture cancelled before browser launch.');
+    await emitProgress(this.options.onProgress, { stage: 'preparing', message: 'Preparing the browser capture.' });
     const browser = await launchChromium();
     const metadata = browserMetadata(browser);
     let session: Awaited<ReturnType<typeof openPage>> | undefined;
@@ -387,6 +398,12 @@ export class CaptureController {
       const durationMs = timelineDuration(timeline);
       const frameInterval = 1000 / this.script.fps;
       const frameCount = Math.max(1, Math.round((durationMs / 1000) * this.script.fps));
+      await emitProgress(this.options.onProgress, {
+        stage: 'capturing',
+        message: 'Capturing deterministic frames.',
+        framesCaptured: 0,
+        framesExpected: frameCount,
+      });
       await mkdir(this.options.framesDirectory, { recursive: true });
       if (this.options.coverOutput) await mkdir(dirname(this.options.coverOutput), { recursive: true });
 
@@ -463,6 +480,13 @@ export class CaptureController {
             coverFrameIndex = frameIndex;
           }
         }
+        await emitProgress(this.options.onProgress, {
+          stage: 'capturing',
+          message: 'Frame captured.',
+          currentStep: currentStepAt(timeline, targetMs),
+          framesCaptured: frameIndex + 1,
+          framesExpected: frameCount,
+        });
       }
 
       for (const timed of timeline) {
@@ -498,6 +522,7 @@ export class CaptureController {
 
   async runStill(signal?: AbortSignal): Promise<StillCaptureResult> {
     checkStillCancellation(signal);
+    await emitProgress(this.options.onProgress, { stage: 'preparing', message: 'Preparing the still capture.' });
     const stills = this.script.stills;
     if (!stills) {
       throw new AppError('invalid_script', 'Capture script has no stills configuration.', 'Add stills.slides or stills.fullPage to the capture script.');
@@ -552,6 +577,12 @@ export class CaptureController {
         requests.push({ kind: 'full-page', stepIndex, order: order++, fullPage: stills.fullPage });
       }
       requests.sort((left, right) => left.stepIndex - right.stepIndex || left.order - right.order);
+      await emitProgress(this.options.onProgress, {
+        stage: 'capturing',
+        message: 'Capturing configured stills.',
+        outputsCaptured: 0,
+        outputsExpected: requests.length,
+      });
 
       const outputs: StillCaptureOutput[] = [];
       let requestIndex = 0;
@@ -560,6 +591,13 @@ export class CaptureController {
         const timed = timeline[stepIndex];
         await executeStillStep(page, timed.step, this.script.viewport, signal);
         await waitForPaint(page);
+        await emitProgress(this.options.onProgress, {
+          stage: 'capturing',
+          message: `Completed step ${timed.step.id}.`,
+          currentStep: timed.step.id,
+          outputsCaptured: outputs.length,
+          outputsExpected: requests.length,
+        });
         while (requestIndex < requests.length && requests[requestIndex].stepIndex === stepIndex) {
           const request = requests[requestIndex];
           const path = request.kind === 'slide'
@@ -582,6 +620,13 @@ export class CaptureController {
             ...(tileCapture ? { tileCapture } : {}),
           });
           requestIndex += 1;
+          await emitProgress(this.options.onProgress, {
+            stage: 'capturing',
+            message: `Captured ${outputs.length} of ${requests.length} still outputs.`,
+            currentStep: timed.step.id,
+            outputsCaptured: outputs.length,
+            outputsExpected: requests.length,
+          });
         }
       }
       if (requestIndex !== requests.length) throw new AppError('invalid_script', 'Not all configured still captures could be executed.');

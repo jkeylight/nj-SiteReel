@@ -33,6 +33,11 @@ node dist/cli/main.js capture --script ./projects/empathy-studio/capture.json --
 
 # Validate an existing MP4
 node dist/cli/main.js validate --input ./projects/empathy-studio/exports/final/empathy-studio.vercel.app-reel.mp4 --profile instagram-reel
+
+# Start the local production GUI (loopback only)
+npm run gui
+# Or, after npm run build:
+node dist/cli/main.js gui --port 4173 --open
 ```
 
 Successful exports write a manifest, capture report, contact sheet, and validation results. Existing final exports are not overwritten unless `--overwrite` is explicitly supplied.
@@ -49,9 +54,13 @@ Still profiles use the same script steps and browser controller. `stills.slides`
 
 Capture exceptions write `capture-report.json` with `failed` or `partial` status, the stable error code and step, and preserved diagnostic paths. Validation failures retain partial output and write a failed manifest/report. Existing output directories and reports are protected unless `--overwrite` is explicitly supplied.
 
-## UI prototype
+## Desktop GUI
 
-Open `ui/demo/index.html` in a browser to try the standalone editorial workflow. It uses clearly labelled demo data and is not connected to the capture engine.
+Run the local production workspace with `npm run gui`, or start the built server with `node dist/cli/main.js gui --port 4173 --open`. The server binds only to `127.0.0.1`; open the printed local URL in a browser.
+
+The GUI connects the real inspection, capture, export, and validation services. It supports editable JSON configuration, real framing previews, Reel/carousel/full-screen runs, live progress and cancellation, manifests and quality reports, local export search, persistent settings, and diagnostic logs. Projects use `capture.json` as the reproducible source of truth, with optional `project.json` and `inspection.json` metadata. Runs are separated by project, profile, and run ID. Settings are stored in `out/gui/settings.json`.
+
+The application is local-first: no cloud backend, accounts, AI, analytics, or social publishing. `ui/demo/index.html` remains the approved standalone editorial prototype and visual reference; it is not the production backend.
 
 ## Verification
 
@@ -62,9 +71,10 @@ npm run test:ui
 npm run test:stills
 npm run test:failures
 npm run test:cancellation
+npm run test:gui
 ```
 
-The configuration tests do not require a browser. The UI browser check uses Playwright Chromium and writes labelled screenshots to `out/ui-test/`. The still test uses synthetic images and system FFmpeg/ffprobe. The failure test uses a local HTTP page and Chromium to verify partial diagnostics and output protection. Real capture verification is documented in `DECISIONS.md` and `NOTES.md`.
+The configuration tests do not require a browser. The UI browser check uses Playwright Chromium and writes labelled screenshots to `out/ui-test/`. The still test uses synthetic images and system FFmpeg/ffprobe. The failure test uses a local HTTP page and Chromium to verify partial diagnostics and output protection. The GUI integration test starts an isolated local site and GUI server, then exercises real inspection, configuration, preview, all three capture profiles, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. Real target-site capture verification is documented in `DECISIONS.md` and `NOTES.md`.
 
 ## Current stage
 
@@ -74,4 +84,10 @@ The capture-method and framing spikes are complete, and all three CLI output pro
 - Carousel: `out/still-real/carousel-final-v4/` — four independently viewable 1080×1350 JPEG slides and a contact sheet. The nonzero focal-crop regression test passes with an exact pixel match.
 - Full-screen: `out/still-real/full-screen-final-v4/` — four source-proportion section stills, an 1080×17622 stitched page, 11 preserved source tiles, and 10 slices. Directory validation passed, and reconstructing from the preserved tiles matches the stitched page exactly (PSNR `inf`).
 
-The standalone UI prototype is implemented and browser-tested; production GUI integration remains pending. Instagram upload and physical-phone color/safe-zone review remain external verification steps and are not claimed as complete. Automated validation does not replace human framing, motion, or phone review.
+The production GUI is integrated and browser-tested. Real target-site GUI verification also passed:
+
+- Reel: project `gui-verification`, run `5665619a-b149-43b3-adf4-0c4d7b27adcd` — a short 1.000-second, 1080×1920, 30 fps H.264/yuv420p export with valid decode and in-app video preview.
+- Carousel: project `gui-carousel-verification`, run `301d7c91-320a-4136-8546-9649bdeefb29` — a valid 1080×1350 JPEG and successful directory validation.
+- Full-screen: project `gui-fullscreen-verification`, run `208807af-f217-413f-bb7a-b4d5a25b0cca` — 12 manifest outputs, an 1080×17622 stitched page, 11 preserved tiles, and 23/23 validation reports passed (46/46 checks).
+
+The GUI runs retain `completed_with_warnings` for the known target console 400 responses and aborted `ambient.mp3` request. Instagram upload and physical-phone color/safe-zone review remain external verification steps and are not claimed as complete. Automated validation does not replace human framing, motion, or phone review.

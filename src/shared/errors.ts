@@ -16,6 +16,7 @@ export type ErrorCode =
   | 'disk_space_failed'
   | 'unsupported_dimensions'
   | 'internal_error'
+  | 'not_found'
   | 'cancelled';
 
 export class AppError extends Error {

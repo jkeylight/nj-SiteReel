@@ -7,6 +7,7 @@ import { createImageContactSheet, convertStill, exportCarouselSlide, sliceFullPa
 import { probeImage } from '../export/ffmpeg.js';
 import { getOutputProfile } from '../shared/config.js';
 import { AppError } from '../shared/errors.js';
+import { emitProgress, type ProgressCallback } from '../shared/progress.js';
 import type {
   CaptureScript,
   OutputProfile,
@@ -20,12 +21,30 @@ import type {
 } from '../shared/types.js';
 import { validateImage } from '../validation/validate.js';
 
-interface StillCaptureCliOptions {
+export interface StillCaptureCliOptions {
   scriptPath: string;
   script: CaptureScript;
   outPath: string;
   profileName: Exclude<ProfileName, 'instagram-reel'>;
   overwrite?: boolean;
+  runId?: string;
+  signal?: AbortSignal;
+  onProgress?: ProgressCallback;
+  log?: (message: string) => void;
+  setExitCode?: boolean;
+}
+
+export interface StillExportRunResult {
+  runId: string;
+  status: StillExportManifest['status'];
+  outputDirectory: string;
+  manifestPath: string;
+  captureReportPath: string;
+  contactSheetPath: string;
+  manifest: StillExportManifest;
+  capture: StillCaptureResult;
+  validation: ValidationResult[];
+  warnings: string[];
 }
 
 interface ValidationInput {
@@ -57,8 +76,18 @@ async function manifestOutput(file: string, id: string, kind: StillManifestOutpu
   return { id, kind, file, width: probe.width, height: probe.height, format: probe.format, bytes: fileStat.size, ...extra };
 }
 
-export async function runStillCapture(options: StillCaptureCliOptions): Promise<void> {
-  const { script, scriptPath, profileName, overwrite = false } = options;
+export async function runStillCapture(options: StillCaptureCliOptions): Promise<StillExportRunResult> {
+  const {
+    script,
+    scriptPath,
+    profileName,
+    overwrite = false,
+    runId: providedRunId,
+    signal: externalSignal,
+    onProgress,
+    log = (message) => console.log(message),
+    setExitCode = true,
+  } = options;
   const profile = getOutputProfile(profileName);
   const stills = script.stills;
   if (!stills) throw new AppError('invalid_script', 'The selected still profile requires a stills configuration in the capture script.');
@@ -98,15 +127,18 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
   const captureScript: CaptureScript = profileName === 'instagram-carousel' && stills.fullPage
     ? { ...script, stills: { slides: stills.slides, ...(stills.hideSelectors ? { hideSelectors: stills.hideSelectors } : {}) } }
     : script;
-  const runId = randomUUID();
+  const runId = providedRunId ?? randomUUID();
   const rawDirectory = join(outputDirectory, '.tmp', runId, 'raw');
   const abortController = new AbortController();
   const cancel = () => abortController.abort();
+  const externalCancel = () => cancel();
+  if (externalSignal?.aborted) cancel();
+  else externalSignal?.addEventListener('abort', externalCancel, { once: true });
   process.once('SIGINT', cancel);
   process.once('SIGTERM', cancel);
   let capture: StillCaptureResult;
   try {
-    capture = await new CaptureController(captureScript, { framesDirectory: rawDirectory }).runStill(abortController.signal);
+    capture = await new CaptureController(captureScript, { framesDirectory: rawDirectory, onProgress }).runStill(abortController.signal);
   } catch (error) {
     try {
       await writeFailureReport({ outputDirectory, rawDirectory, runId, script, scriptPath, profile, error });
@@ -115,10 +147,12 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
     }
     throw error;
   } finally {
+    externalSignal?.removeEventListener('abort', externalCancel);
     process.off('SIGINT', cancel);
     process.off('SIGTERM', cancel);
   }
 
+  await emitProgress(onProgress, { stage: 'encoding', message: 'Exporting still images and contact sheet.' });
   const outputs: StillManifestOutput[] = [];
   const validationInputs: ValidationInput[] = [];
   const contactInputs: string[] = [];
@@ -206,6 +240,7 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
     throw new AppError('frame_capture_failed', 'No still outputs were produced.', 'Check the stills configuration and capture report.');
   }
   await createImageContactSheet(contactInputs, contactSheetPath);
+  await emitProgress(onProgress, { stage: 'validating', message: 'Validating still exports.' });
   const validations: ValidationResult[] = await Promise.all(validationInputs.map((input) => validateImage(input.file, {
     profile: input.profile,
     ...(input.dimensions ? { dimensions: input.dimensions } : {}),
@@ -232,12 +267,29 @@ export async function runStillCapture(options: StillCaptureCliOptions): Promise<
     validation: validations,
     warnings,
   };
+  const captureReportPath = join(outputDirectory, 'capture-report.json');
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  await writeFile(join(outputDirectory, 'capture-report.json'), `${JSON.stringify({ runId, status, capture, validation: validations, warnings }, null, 2)}\n`, 'utf8');
+  await writeFile(captureReportPath, `${JSON.stringify({ runId, status, capture, validation: validations, warnings }, null, 2)}\n`, 'utf8');
   if (valid) await rm(join(outputDirectory, '.tmp', runId), { recursive: true, force: true });
-  console.log(status === 'failed' ? `Still capture failed validation: ${outputDirectory}` : status === 'completed_with_warnings' ? `Still capture complete with warnings: ${outputDirectory}` : `Still capture complete: ${outputDirectory}`);
-  console.log(`Outputs: ${outputs.length}`);
-  console.log(`Contact sheet: ${contactSheetPath}`);
-  console.log(`Manifest: ${manifestPath}`);
-  if (!valid) process.exitCode = 1;
+  log(status === 'failed' ? `Still capture failed validation: ${outputDirectory}` : status === 'completed_with_warnings' ? `Still capture complete with warnings: ${outputDirectory}` : `Still capture complete: ${outputDirectory}`);
+  log(`Outputs: ${outputs.length}`);
+  log(`Contact sheet: ${contactSheetPath}`);
+  log(`Manifest: ${manifestPath}`);
+  if (!valid && setExitCode) process.exitCode = 1;
+  await emitProgress(onProgress, {
+    stage: valid ? 'completed' : 'failed',
+    message: valid ? `Still export ${status}.` : 'Still export failed validation.',
+  });
+  return {
+    runId,
+    status,
+    outputDirectory,
+    manifestPath,
+    captureReportPath,
+    contactSheetPath,
+    manifest,
+    capture,
+    validation: validations,
+    warnings,
+  };
 }

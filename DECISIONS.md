@@ -1,6 +1,6 @@
 # Decisions
 
-Status: Stage 1 spikes and the Stage 2 Reel engine are complete. Stage 3 carousel and full-screen exports are implemented and verified on the target site. The standalone UI prototype is complete; production GUI integration and external Instagram/phone review remain pending.
+Status: Stage 1 spikes, the Stage 2 Reel engine, and Stage 3 carousel/full-screen exports are complete and verified on the target site. The standalone UI prototype and the production loopback GUI are implemented and browser-tested; external Instagram/phone review remains pending.
 
 ## Target and repository audit
 
@@ -72,10 +72,19 @@ Evidence: `out/spikes/capture-screenshots/result.json`, `out/spikes/capture-virt
 
 - The editorial prototype is implemented at `ui/demo/index.html` and is explicitly labelled as demo-only; it is not a production capture backend.
 - `scripts/test-ui.mjs` passed in Chromium at 1440×900, 1024×768, and 700×900. It exercised navigation, invalid/valid URL handling, capture setup, safe-zone toggling, demo run/cancel, export search, settings, and horizontal-overflow checks. Screenshots are in `out/ui-test/`.
-- Production GUI integration remains pending; the prototype does not claim to inspect, capture, export, or save real files.
+- The production GUI is implemented separately under `ui/app/`; the prototype remains unchanged as the approved visual reference and does not claim to be a capture backend.
+
+## Stage 5 — production desktop GUI
+
+- Added a loopback-only Node HTTP service and a static production client under `ui/app/`. The client preserves the demo's editorial layout without introducing React, Electron, Tauri, a cloud backend, accounts, AI, or publishing.
+- Reused the existing inspection, capture, FFmpeg, still-export, and validation services. Reel orchestration was extracted into `src/cli/reel.ts`; still orchestration now supports reusable run IDs, progress callbacks, external cancellation, and GUI logging without replacing the capture engine.
+- Local projects use `capture.json` as the reproducible source of truth, with `project.json` metadata and `inspection.json` reports. GUI runs receive unique output directories; previews use real browser screenshots plus the existing crop exporter and wait for the source intro loader to hide.
+- The GUI provides real inspection, editable capture configuration, Reel/carousel/full-screen actions, live progress and cancellation, output previews, quality reports, local export management, persistent settings, tool detection, diagnostic logs, and visible recovery errors.
+- `npm run test:gui` starts an isolated local site and GUI server and exercises real inspection/configuration/preview, all three capture profiles, cancellation, failure recovery, exports, settings, error visibility, and responsive layout. The complete existing suite, build, and typecheck also pass.
+- Real target-site GUI verification passed for a short Reel (`5665619a-b149-43b3-adf4-0c4d7b27adcd`), a carousel (`301d7c91-320a-4136-8546-9649bdeefb29`), and a full-screen package (`208807af-f217-413f-bb7a-b4d5a25b0cca`, 12 outputs, 11 preserved tiles, 23/23 validation reports and 46/46 checks). Known target warnings remain visible; Instagram and physical-phone review are still external.
 
 ## Remaining work
 
-- Integrate the production GUI with the existing inspection, capture, export, and validation services. The standalone prototype at `ui/demo/index.html` is not a capture backend.
 - Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
 - Continue human review of framing, typography clipping, motion, and slice boundaries; automated image/video checks cannot establish aesthetic quality.
+- A native desktop shell remains a separate optional phase; the current production workspace is intentionally a loopback local web client.

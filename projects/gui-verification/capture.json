@@ -1,0 +1,17 @@
+{
+  "url": "https://empathy-studio.vercel.app/",
+  "viewport": {
+    "width": 360,
+    "height": 640,
+    "deviceScaleFactor": 3,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "fps": 30,
+  "steps": [
+    {
+      "id": "settle",
+      "wait": 1000
+    }
+  ]
+}

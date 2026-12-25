@@ -27,7 +27,7 @@ function optionalNumber(value: unknown, field: string, min = 0): number | undefi
   return numberValue(value, field, { min });
 }
 
-function validateViewport(value: unknown): ViewportConfig {
+export function validateViewport(value: unknown): ViewportConfig {
   if (!isRecord(value)) invalid('viewport must be an object.');
   const viewport: ViewportConfig = {
     width: numberValue(value.width, 'viewport.width', { min: 1, integer: true }),
@@ -100,7 +100,7 @@ function validateStillFormat(value: unknown, field: string): StillImageFormat | 
   return value;
 }
 
-function validateFocal(value: unknown, field: string): StillFocalPosition {
+export function validateFocal(value: unknown, field: string): StillFocalPosition {
   if (typeof value === 'string') {
     if (!['top', 'center', 'bottom', 'left', 'right'].includes(value)) invalid(`${field} is invalid.`);
     return value as StillFocalPosition;

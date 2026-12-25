@@ -1,16 +1,14 @@
 #!/usr/bin/env node
-import { randomUUID } from 'node:crypto';
-import { access, mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { CaptureController } from '../capture/controller.js';
-import { createContactSheet, encodeReel } from '../export/ffmpeg.js';
+import { access, stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { inspectWebsite } from '../inspection/inspect.js';
 import { loadCaptureScript, getOutputProfile } from '../shared/config.js';
 import { AppError, toAppError } from '../shared/errors.js';
-import type { ExportManifest, ProfileName, ValidationResult } from '../shared/types.js';
+import type { ProfileName, ValidationResult } from '../shared/types.js';
 import { validateDirectory, validateImage, validateVideo } from '../validation/validate.js';
+import { runGui } from './gui.js';
+import { runReelCapture } from './reel.js';
 import { runStillCapture } from './stills.js';
-import { writeFailureReport } from './failure-report.js';
 
 type CliArgs = Record<string, string | boolean>;
 
@@ -56,10 +54,6 @@ function profileFromArgs(args: CliArgs): ProfileName {
   return value as ProfileName;
 }
 
-function actualCheck(validation: ValidationResult, name: string): string {
-  return validation.checks.find((item) => item.name === name)?.actual ?? 'unknown';
-}
-
 async function runCapture(args: CliArgs): Promise<void> {
   const scriptPath = resolve(requiredArg(args, 'script'));
   const script = await loadCaptureScript(scriptPath);
@@ -69,89 +63,7 @@ async function runCapture(args: CliArgs): Promise<void> {
     await runStillCapture({ scriptPath, script, outPath: resolve(outArg), profileName, overwrite: args.overwrite === true });
     return;
   }
-  const profile = { ...getOutputProfile(profileName), fps: script.fps };
-  const outPath = resolve(outArg);
-  const outIsFile = outArg.toLowerCase().endsWith('.mp4');
-  const outputDirectory = outIsFile ? dirname(outPath) : outPath;
-  const hostname = new URL(script.url).hostname.replace(/[^a-z0-9.-]/gi, '-');
-  const outputFile = outIsFile ? outPath : join(outputDirectory, `${hostname}-reel.mp4`);
-  if (await exists(outputFile) && !args.overwrite) {
-    throw new AppError('invalid_script', `Output already exists: ${outputFile}`, 'Choose another output path or pass --overwrite explicitly.');
-  }
-  if (!args.overwrite && (await exists(join(outputDirectory, 'manifest.json')) || await exists(join(outputDirectory, 'capture-report.json')) || await exists(join(outputDirectory, 'contact-sheet.jpg')))) {
-    throw new AppError('invalid_script', `Output already exists: ${outputDirectory}`, 'Choose another output directory or pass --overwrite explicitly.');
-  }
-  await mkdir(outputDirectory, { recursive: true });
-
-  const runId = randomUUID();
-  const framesDirectory = join(outputDirectory, '.tmp', runId, 'frames');
-  const coverOutput = script.cover ? resolve(dirname(scriptPath), script.cover.output) : undefined;
-  const abortController = new AbortController();
-  const cancel = () => abortController.abort();
-  process.once('SIGINT', cancel);
-  process.once('SIGTERM', cancel);
-  const capture = await new CaptureController(script, { framesDirectory, coverOutput })
-    .run(abortController.signal)
-    .catch(async (error) => {
-      try {
-        await writeFailureReport({ outputDirectory, rawDirectory: framesDirectory, runId, script, scriptPath, profile, error });
-      } catch (reportError) {
-        console.error(`Could not write failure report: ${reportError instanceof Error ? reportError.message : String(reportError)}`);
-      }
-      throw error;
-    })
-    .finally(() => {
-      process.off('SIGINT', cancel);
-      process.off('SIGTERM', cancel);
-    });
-  await encodeReel(capture.framesDirectory, outputFile, capture.fps, profile);
-  const validation = await validateVideo(outputFile, { profile, durationSeconds: capture.durationMs / 1000 });
-  const contactSheet = join(outputDirectory, 'contact-sheet.jpg');
-  await createContactSheet(outputFile, contactSheet, capture.durationMs / 1000, capture.fps);
-  const outputStat = await stat(outputFile);
-  const runWarnings = [...capture.warnings, ...validation.warnings];
-  const runStatus = !validation.valid ? 'failed' : runWarnings.length > 0 ? 'completed_with_warnings' : 'completed';
-  const manifest: ExportManifest = {
-    project: hostname,
-    runId,
-    status: runStatus,
-    sourceUrl: script.url,
-    finalUrl: capture.finalUrl,
-    captureScript: scriptPath,
-    captureMethod: 'VirtualClockSource',
-    createdAt: new Date().toISOString(),
-    browser: capture.browser,
-    viewport: script.viewport,
-    profile,
-    output: {
-      file: outputFile,
-      width: Number.parseInt(actualCheck(validation, 'dimensions').split('×')[0], 10) || profile.width,
-      height: Number.parseInt(actualCheck(validation, 'dimensions').split('×')[1], 10) || profile.height,
-      durationSeconds: Number.parseFloat(actualCheck(validation, 'duration')) || capture.durationMs / 1000,
-      frameRate: actualCheck(validation, 'frame rate'),
-      codec: actualCheck(validation, 'codec'),
-      pixelFormat: actualCheck(validation, 'pixel format'),
-      color: {
-        range: actualCheck(validation, 'color range'),
-        matrix: actualCheck(validation, 'color matrix'),
-        transfer: actualCheck(validation, 'color transfer'),
-        primaries: actualCheck(validation, 'color primaries'),
-      },
-      bytes: outputStat.size,
-    },
-    validation,
-    warnings: runWarnings,
-  };
-  await writeFile(join(outputDirectory, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  await writeFile(join(outputDirectory, 'capture-report.json'), `${JSON.stringify({ runId, status: runStatus, capture, validation, warnings: runWarnings }, null, 2)}\n`, 'utf8');
-  if (validation.valid) {
-    await rm(join(outputDirectory, '.tmp', runId), { recursive: true, force: true });
-  }
-  console.log(runStatus === 'failed' ? `Capture failed validation: ${outputFile}` : runStatus === 'completed_with_warnings' ? `Capture complete with warnings: ${outputFile}` : `Capture complete: ${outputFile}`);
-  console.log(`Validation: ${validation.status}`);
-  console.log(`Contact sheet: ${contactSheet}`);
-  console.log(`Manifest: ${join(outputDirectory, 'manifest.json')}`);
-  if (!validation.valid) process.exitCode = 1;
+  await runReelCapture({ scriptPath, script, outPath: resolve(outArg), overwrite: args.overwrite === true });
 }
 
 async function runInspect(args: CliArgs): Promise<void> {
@@ -196,6 +108,7 @@ Usage:
   sitereel capture --script <capture.json> --profile instagram-carousel --out <directory> [--overwrite]
   sitereel capture --script <capture.json> --profile full-screen --out <directory> [--overwrite]
   sitereel validate --input <file-or-directory> [--profile instagram-reel|instagram-carousel|full-screen] [--duration <seconds>]
+  sitereel gui [--port <port>]
 
 Examples:
   sitereel inspect --url https://empathy-studio.vercel.app/ --out ./projects/empathy-studio/inspection.json
@@ -213,6 +126,7 @@ async function main(): Promise<void> {
     case 'inspect': await runInspect(args); break;
     case 'capture': await runCapture(args); break;
     case 'validate': await runValidate(args); break;
+    case 'gui': await runGui({ port: typeof args.port === 'string' ? Number(args.port) : undefined, open: args.open === true }); break;
     default: throw new AppError('invalid_script', `Unknown command: ${command}`, 'Run with --help to see available commands.');
   }
 }

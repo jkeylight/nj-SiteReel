@@ -1,6 +1,6 @@
 # Notes
 
-Status: Reel, carousel, and full-screen CLI profiles have verified local target-site artifacts. Production GUI integration and external phone/Instagram review remain pending.
+Status: Reel, carousel, and full-screen CLI profiles and the production loopback GUI have verified local target-site artifacts. External phone/Instagram review remains pending.
 
 ## Empathy Studio — Vercel design studio
 
@@ -32,11 +32,20 @@ Target: `https://empathy-studio.vercel.app/`
 
 Evidence: `out/spikes/inspection.json`, `out/spikes/framing/`, `out/spikes/capture-virtual/`, `out/spikes/capture-video/`, `out/spikes/animation/`, `out/still-real/carousel-final-v4/`, `out/still-real/full-screen-final-v4/`, `out/failure-test/`, and `projects/empathy-studio/exports/final/`.
 
+## Production GUI observations
+
+- Launch with `npm run gui` or `node dist/cli/main.js gui --port 4173 --open`. The service binds to `127.0.0.1` and serves the real client from `ui/app/`; no cloud service or AI is involved.
+- The GUI reuses the existing capture engine and exports. It adds real project inspection/configuration, browser-backed previews, live progress/cancellation, output review, local export search, settings, tool detection, and diagnostic logs.
+- Real target-site GUI runs passed: Reel run `5665619a-b149-43b3-adf4-0c4d7b27adcd` (1.000 s, 1080×1920, 30 fps, valid decode), carousel run `301d7c91-320a-4136-8546-9649bdeefb29` (1080×1350 JPEG), and full-screen run `208807af-f217-413f-bb7a-b4d5a25b0cca` (12 outputs, 1080×17622 page, 11 preserved tiles, 23/23 validation reports and 46/46 checks).
+- `npm run test:gui` now provides an isolated repeatable browser integration test using a local HTTP site. It covers all three profiles, real preview, cancellation with partial-report preservation, missing-selector recovery, exports, settings, error visibility, and responsive layout.
+- The full suite passed after integration: configuration, stills, failure paths, cancellation, prototype UI, production GUI, build, and typecheck. Target console 400s and the aborted `ambient.mp3` request remain known warnings, not warning-free approvals.
+- GUI verification artifacts are under `projects/gui-verification/`, `projects/gui-carousel-verification/`, and `projects/gui-fullscreen-verification/`; screenshots and validation summaries are under `out/gui-*`.
+
 ## Next-session checklist
 
-1. Integrate the production GUI with the existing inspection, capture, export, and validation services. The standalone prototype at `ui/demo/index.html` is not a capture backend.
-2. Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
-3. Continue human review of framing, typography clipping, motion, and full-page slice boundaries. Automated checks cannot establish aesthetic quality.
-4. If pursuing the remaining production-reliability phase, add bounded retries, disk checks, and site-change warnings without weakening the verified capture behavior.
+1. Perform Instagram upload and physical-phone color/safe-zone review when a device and account are available; do not claim the external S4 review is complete without them.
+2. Continue human review of framing, typography clipping, motion, and full-page slice boundaries. Automated checks cannot establish aesthetic quality.
+3. If pursuing the remaining production-reliability phase, add bounded retries, disk checks, and site-change warnings without weakening the verified capture behavior.
+4. A native desktop shell remains optional; the current GUI is deliberately a loopback local client.
 
-The folder is not a Git repository, so these changes are saved on disk but have not been committed.
+The folder is a Git repository. Earlier CLI work was pushed to `https://github.com/jkeylight/nj-SiteReel.git`; the GUI integration changes are saved on disk and remain uncommitted pending review.

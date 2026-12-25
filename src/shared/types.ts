@@ -151,6 +151,18 @@ export interface CaptureResult {
   coverFrameIndex?: number;
 }
 
+export type CaptureStage = 'preparing' | 'capturing' | 'encoding' | 'validating' | 'completed' | 'failed' | 'cancelled';
+
+export interface CaptureProgress {
+  stage: CaptureStage;
+  message: string;
+  currentStep?: string;
+  framesCaptured?: number;
+  framesExpected?: number;
+  outputsCaptured?: number;
+  outputsExpected?: number;
+}
+
 export interface SectionInspection {
   tag: string;
   id: string | null;
