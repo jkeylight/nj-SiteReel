@@ -1,0 +1,29 @@
+{
+  "name": "nj-reels",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local website capture and social asset production tool.",
+  "bin": {
+    "sitereel": "dist/cli/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node scripts/test-config.mjs",
+    "test:ui": "node scripts/test-ui.mjs",
+    "test:stills": "npm run build && node scripts/test-stills.mjs",
+    "test:failures": "npm run build && node scripts/test-failures.mjs",
+    "test:cancellation": "npm run build && node scripts/test-cancellation.mjs",
+    "start": "node dist/cli/main.js",
+    "spike:inspect": "node scripts/spikes/inspect-targets.mjs",
+    "spike:framing": "node scripts/spikes/framing-spike.mjs",
+    "spike:capture": "node scripts/spikes/capture-method-spike.mjs",
+    "spike:animation": "node scripts/spikes/animation-spike.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}

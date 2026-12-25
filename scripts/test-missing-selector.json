@@ -1,0 +1,14 @@
+{
+  "url": "https://empathy-studio.vercel.app/",
+  "viewport": {
+    "width": 360,
+    "height": 640,
+    "deviceScaleFactor": 1,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "fps": 30,
+  "steps": [
+    { "id": "missing", "waitForSelector": "[data-definitely-missing]", "duration": 100 }
+  ]
+}

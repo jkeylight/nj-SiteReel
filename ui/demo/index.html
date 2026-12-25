@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nj-reels — Capture workspace prototype</title>
+  <style>
+    :root {
+      --paper: #f4f1ea;
+      --paper-deep: #ebe6dc;
+      --ink: #1e1d1b;
+      --muted: #777168;
+      --line: #d7d0c5;
+      --accent: #712f36;
+      --accent-soft: #eadbd9;
+      --dark: #151515;
+      --gold: #d7bd83;
+      --radius: 6px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 Arial, Helvetica, sans-serif; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; grid-template-rows: 1fr auto; }
+    .sidebar { background: var(--paper-deep); border-right: 1px solid var(--line); padding: 28px 20px; display: flex; flex-direction: column; gap: 28px; }
+    .brand { font: 700 25px/1 Georgia, 'Times New Roman', serif; letter-spacing: -.04em; }
+    .brand small { display: block; font: 11px/1.4 Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+    .nav { display: grid; gap: 6px; }
+    .nav button { border: 0; background: transparent; color: var(--muted); text-align: left; padding: 10px 12px; border-radius: var(--radius); }
+    .nav button:hover, .nav button.active { background: var(--paper); color: var(--ink); }
+    .nav button.active { box-shadow: inset 3px 0 0 var(--accent); }
+    .sidebar-note { margin-top: auto; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+    .workspace { padding: 34px 38px 26px; min-width: 0; }
+    .context { border-left: 1px solid var(--line); padding: 34px 24px; background: rgba(255,255,255,.18); }
+    .activity { grid-column: 1 / -1; border-top: 1px solid var(--line); padding: 13px 24px; display: flex; gap: 18px; align-items: center; color: var(--muted); font-size: 12px; background: var(--paper-deep); }
+    .activity strong { color: var(--ink); font-weight: 600; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 7px; }
+    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 10px; }
+    h1, h2, h3 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -.035em; }
+    h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.05; margin: 0 0 14px; max-width: 620px; }
+    h2 { font-size: 25px; margin: 0 0 12px; }
+    h3 { font-size: 19px; margin: 0 0 8px; }
+    p { margin: 0 0 14px; }
+    .lede { color: var(--muted); max-width: 590px; font-size: 15px; }
+    .demo-banner { border: 1px solid #d5b9a5; background: #f3e5d8; color: #6c412e; padding: 10px 12px; border-radius: var(--radius); font-size: 12px; margin-bottom: 24px; }
+    .panel { border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255,255,255,.28); padding: 20px; margin-top: 20px; }
+    .panel h3 { margin-bottom: 14px; }
+    .field { display: grid; gap: 6px; margin-bottom: 15px; }
+    .field label, .label { color: var(--muted); font-size: 12px; font-weight: 600; }
+    input, select { width: 100%; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 10px 11px; }
+    input::placeholder { color: #a39a8e; }
+    .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+    .row .field { flex: 1; min-width: 170px; }
+    .primary, .secondary, .danger { border-radius: var(--radius); padding: 10px 15px; border: 1px solid var(--ink); }
+    .primary { background: var(--ink); color: var(--paper); }
+    .primary:hover { background: var(--accent); border-color: var(--accent); }
+    .secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+    .secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .danger { background: transparent; color: var(--accent); border-color: #c9a5a5; }
+    .primary:disabled, .secondary:disabled { opacity: .45; cursor: not-allowed; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .metric { border-top: 1px solid var(--line); padding-top: 10px; }
+    .metric strong { display: block; font: 22px/1.1 Georgia, serif; }
+    .metric span { color: var(--muted); font-size: 11px; }
+    .list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .list li { border-bottom: 1px solid var(--line); padding: 9px 0; }
+    .list li:last-child { border-bottom: 0; }
+    .warning { color: var(--accent); }
+    .success { color: #41634b; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .preview-wrap { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 22px; align-items: start; }
+    .preview-canvas { position: relative; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: var(--dark); color: #f5f0e7; border: 1px solid #333; }
+    .preview-site { position: absolute; inset: 0; padding: 26px 20px; font-family: Georgia, serif; }
+    .preview-site .mini-nav { display: flex; justify-content: space-between; font: 10px Arial, sans-serif; letter-spacing: .08em; color: var(--gold); }
+    .preview-site h3 { font-size: clamp(25px, 4vw, 39px); line-height: 1.02; margin-top: 70px; }
+    .preview-site p { color: #b9b1a6; font: 11px/1.5 Arial, sans-serif; max-width: 190px; }
+    .preview-site .preview-button { display: inline-block; background: var(--gold); color: var(--dark); padding: 8px 10px; font: 10px Arial, sans-serif; margin-top: 12px; }
+    .safe-top, .safe-bottom, .safe-right { position: absolute; pointer-events: none; display: none; }
+    .show-safe-zones .safe-top, .show-safe-zones .safe-bottom, .show-safe-zones .safe-right { display: block; }
+    .safe-top { left: 0; right: 0; top: 0; height: 13%; background: rgba(113,47,54,.35); border-bottom: 1px solid #b86b70; }
+    .safe-bottom { left: 0; right: 0; bottom: 0; height: 21%; background: rgba(113,47,54,.35); border-top: 1px solid #b86b70; }
+    .safe-right { right: 0; top: 0; bottom: 0; width: 13%; background: rgba(40,75,110,.28); border-left: 1px solid #7893ad; }
+    .safe-label { position: absolute; font: 9px Arial, sans-serif; color: white; padding: 3px; }
+    .safe-top .safe-label { top: 4px; left: 4px; }
+    .safe-bottom .safe-label { bottom: 4px; left: 4px; }
+    .safe-right .safe-label { right: 3px; top: 45%; writing-mode: vertical-rl; }
+    .stage-list { display: grid; gap: 7px; margin-top: 14px; }
+    .stage { color: var(--muted); }
+    .stage.current { color: var(--accent); font-weight: 700; }
+    .stage.done { color: #41634b; }
+    .export-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; border-bottom: 1px solid var(--line); padding: 12px 0; align-items: center; }
+    .export-row strong { font-weight: 600; }
+    .export-row span { color: var(--muted); font-size: 12px; }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+    .context h2 { font-size: 23px; }
+    .context .panel { padding: 15px; }
+    .context p, .context li { font-size: 12px; }
+    .context ul { padding-left: 17px; }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 180px minmax(0, 1fr); }
+      .context { grid-column: 2; border-left: 0; border-top: 1px solid var(--line); }
+      .workspace { padding: 28px; }
+    }
+    @media (max-width: 760px) {
+      .app { display: block; }
+      .sidebar { padding: 18px; }
+      .nav { display: flex; overflow-x: auto; }
+      .nav button { white-space: nowrap; }
+      .sidebar-note { display: none; }
+      .workspace, .context { padding: 22px 18px; }
+      .setup-grid, .settings-grid, .preview-wrap { grid-template-columns: 1fr; }
+      .preview-wrap { max-width: 340px; }
+      .activity { flex-wrap: wrap; gap: 8px; }
+      .export-row { grid-template-columns: 1fr; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">nj-reels<small>Capture workspace</small></div>
+      <nav class="nav" aria-label="Main navigation">
+        <button class="active" data-view="overview">Overview</button>
+        <button data-view="new">New Capture</button>
+        <button data-view="exports">Exports</button>
+        <button data-view="settings">Settings</button>
+      </nav>
+      <div class="sidebar-note">Local-first capture production.<br>No accounts. No cloud rendering.</div>
+    </aside>
+
+    <main class="workspace">
+      <div class="demo-banner"><strong>Standalone prototype.</strong> All results are labelled demo data. This page is not connected to Playwright, FFmpeg, or the file system.</div>
+
+      <section class="view active" id="view-overview">
+        <p class="eyebrow">Website → social assets</p>
+        <h1>Capture the site.<br>Keep its character.</h1>
+        <p class="lede">A quiet control surface for inspecting a website, framing the capture, and reviewing the exported package.</p>
+        <div class="panel">
+          <h3>Current project</h3>
+          <p><strong>Empathy Studio</strong><br><span class="muted">https://empathy-studio.vercel.app/</span></p>
+          <div class="row">
+            <button class="primary" data-go="new">Start a new capture</button>
+            <button class="secondary" data-go="exports">Review exports</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Production path</h3>
+          <ul class="list">
+            <li>Inspect the real page structure</li>
+            <li>Choose a capture mode and output profile</li>
+            <li>Review framing, safe zones, and quality checks</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="view" id="view-new">
+        <p class="eyebrow">New capture</p>
+        <h1>Start with the source.</h1>
+        <p class="lede">Enter a URL and inspect it before choosing a capture. Entering a URL never starts a capture by itself.</p>
+        <div class="panel">
+          <div class="row">
+            <div class="field"><label for="url">Website URL</label><input id="url" value="https://empathy-studio.vercel.app/"></div>
+            <div class="field"><label for="project">Project name</label><input id="project" value="Empathy Studio"></div>
+          </div>
+          <div class="row">
+            <button class="primary" id="inspect-button">Inspect website</button>
+            <span class="hint">Local-only prototype · HTTP and HTTPS URLs</span>
+          </div>
+        </div>
+
+        <div class="panel hidden" id="inspection-panel">
+          <p class="eyebrow">Demo inspection</p>
+          <h2 id="inspection-title">Empathy Studio — Emotion-Led Design</h2>
+          <p class="muted" id="inspection-url">https://empathy-studio.vercel.app/</p>
+          <div class="metrics">
+            <div class="metric"><strong>360 × 640</strong><span>viewport</span></div>
+            <div class="metric"><strong>5,874 px</strong><span>document height</span></div>
+            <div class="metric"><strong>9</strong><span>section/footer stops</span></div>
+            <div class="metric"><strong>Loaded</strong><span>font readiness</span></div>
+          </div>
+          <ul class="list">
+            <li>2 canvases and fixed navigation detected</li>
+            <li class="warning">2 showcase images need a scroll/load check</li>
+            <li>Detection is advisory, not a capture guarantee</li>
+          </ul>
+          <button class="secondary" id="setup-button">Continue to capture setup</button>
+        </div>
+
+        <div class="panel hidden" id="setup-panel">
+          <p class="eyebrow">Capture setup</p>
+          <h2>Choose what to capture.</h2>
+          <div class="setup-grid">
+            <div class="field"><label for="mode">Capture mode</label><select id="mode"><option>Full-page cinematic scroll</option><option>Selected sections</option><option>Single section</option><option>Hero only</option><option>Interaction sequence</option><option>Full-screen page capture</option><option>Full-page still capture</option></select></div>
+            <div class="field"><label for="profile">Output profile</label><select id="profile"><option value="reel">Instagram Reel · 1080 × 1920</option><option value="carousel">Instagram Carousel · 1080 × 1350</option><option value="fullscreen">Full-screen still · source size</option></select></div>
+            <div class="field"><label for="viewport">Viewport profile</label><select id="viewport"><option>Mobile · 360 × 640 @ 3×</option><option>Desktop source · 1440 × 900</option></select></div>
+            <div class="field"><label for="fps">Frame rate</label><select id="fps"><option>30 fps</option><option>60 fps</option></select></div>
+          </div>
+          <p class="hint" id="mode-description">A scripted scroll through the page with explicit waits and section framing.</p>
+          <button class="primary" id="preview-button">Preview framing</button>
+        </div>
+
+        <div class="panel hidden" id="preview-panel">
+          <p class="eyebrow">Framing and preview</p>
+          <h2>Check the crop before capture.</h2>
+          <div class="preview-wrap">
+            <div class="preview-canvas show-safe-zones" id="preview-canvas">
+              <div class="preview-site">
+                <div class="mini-nav"><span>Empathy</span><span>START A PROJECT ↗</span></div>
+                <h3>We design for<br>how things feel.</h3>
+                <p>Emotion-led design studio. A demo preview of the source composition.</p>
+                <span class="preview-button">SEE OUR WORK</span>
+              </div>
+              <div class="safe-top"><span class="safe-label">TOP SAFE ZONE</span></div>
+              <div class="safe-bottom"><span class="safe-label">BOTTOM SAFE ZONE</span></div>
+              <div class="safe-right"><span class="safe-label">ACTIONS</span></div>
+            </div>
+            <div>
+              <div class="field"><label for="focal">Focal area</label><select id="focal"><option>Centre</option><option>Top</option><option>Bottom</option><option>Manual focal point</option></select></div>
+              <label class="hint"><input type="checkbox" id="safe-zones" checked style="width:auto;margin-right:7px">Show Instagram safe-zone guides</label>
+              <p class="hint" style="margin-top:14px">Preview uses a stylised demo composition, not a live website screenshot.</p>
+              <button class="primary" id="run-button">Run demo capture</button>
+              <button class="danger hidden" id="cancel-button">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel hidden" id="results-panel">
+          <p class="eyebrow">Demo results</p>
+          <h2 id="results-title">Capture complete with warnings</h2>
+          <p class="muted">This is a prototype result, not a real export.</p>
+          <div class="metrics">
+            <div class="metric"><strong>1080 × 1920</strong><span>requested dimensions</span></div>
+            <div class="metric"><strong>30 fps</strong><span>requested frame rate</span></div>
+            <div class="metric"><strong>H.264</strong><span>demo codec</span></div>
+            <div class="metric"><strong>BT.709</strong><span>demo colour tags</span></div>
+          </div>
+          <ul class="list">
+            <li class="success">Demo decode check passed</li>
+            <li class="warning">Physical-phone and Instagram review still required</li>
+          </ul>
+          <button class="secondary" id="another-button">Start another capture</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-exports">
+        <p class="eyebrow">Local exports</p>
+        <h1>Your production folder.</h1>
+        <p class="lede">Search the demo export list. No cloud asset management or collaboration.</p>
+        <div class="field" style="max-width:420px"><label for="export-search">Search exports</label><input id="export-search" placeholder="Project, type, or status"></div>
+        <div class="panel" id="export-list">
+          <div class="export-row" data-search="empathy reel passed"><strong>Empathy Studio · Reel</strong><span>MP4 · 1080 × 1920</span><span class="success">passed · demo</span></div>
+          <div class="export-row" data-search="empathy carousel warning"><strong>Empathy Studio · Carousel</strong><span>JPEG · 1080 × 1350</span><span class="warning">review · demo</span></div>
+          <div class="export-row" data-search="empathy fullscreen passed"><strong>Empathy Studio · Full-screen</strong><span>PNG · source size</span><span class="success">passed · demo</span></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <p class="eyebrow">Settings</p>
+        <h1>Local defaults.</h1>
+        <p class="lede">Detection and paths shown here are prototype values.</p>
+        <div class="panel settings-grid">
+          <div class="field"><label for="ffmpeg">FFmpeg</label><input id="ffmpeg" value="Detected · demo"></div>
+          <div class="field"><label for="browser">Browser</label><input id="browser" value="Chromium · demo"></div>
+          <div class="field"><label for="output-dir">Default output directory</label><input id="output-dir" value="./projects/empathy-studio/exports/final/"></div>
+          <div class="field"><label for="default-fps">Default frame rate</label><select id="default-fps"><option>30 fps</option><option>60 fps</option></select></div>
+          <div class="field"><label for="studio-name">Studio name</label><input id="studio-name" value="Empathy Studio"></div>
+          <div class="field"><label for="studio-email">Contact email</label><input id="studio-email" value="info@empathystudios.com"></div>
+        </div>
+        <div class="panel"><button class="primary" id="save-settings">Save demo settings</button> <span class="hint" id="settings-status"></span></div>
+      </section>
+    </main>
+
+    <aside class="context" aria-label="Context panel">
+      <p class="eyebrow">Context</p>
+      <h2 id="context-title">Overview</h2>
+      <div class="panel" id="context-body"><p>Choose <strong>New Capture</strong> to begin the prototype workflow.</p><p class="muted">Technical detail appears here when it helps a decision.</p></div>
+    </aside>
+
+    <footer class="activity" aria-live="polite"><span class="status-dot"></span><strong id="activity-title">Ready</strong><span id="activity-detail">Standalone prototype · no live capture</span></footer>
+  </div>
+
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => [...document.querySelectorAll(selector)];
+    const views = ['overview', 'new', 'exports', 'settings'];
+    const contextCopy = {
+      overview: ['Overview', '<p>Choose <strong>New Capture</strong> to begin the prototype workflow.</p><p class="muted">Technical detail appears here when it helps a decision.</p>'],
+      new: ['New Capture', '<p>URL → inspect → setup → preview → run → review.</p><p class="muted">One primary action per state. Advanced controls stay out of the way.</p>'],
+      exports: ['Exports', '<p>Search local demo exports by project, type, or validation status.</p><p class="muted">A file existing is not proof of playability.</p>'],
+      settings: ['Settings', '<p>FFmpeg, browser, output directory, and optional studio identity.</p><p class="muted">No accounts, billing, sync, or analytics.</p>']
+    };
+    let demoTimer;
+    let demoStage = 0;
+
+    function showView(name) {
+      views.forEach((view) => $(`#view-${view}`).classList.toggle('active', view === name));
+      $$('.nav button').forEach((button) => button.classList.toggle('active', button.dataset.view === name));
+      $('#context-title').textContent = contextCopy[name][0];
+      $('#context-body').innerHTML = contextCopy[name][1];
+      $('#activity-title').textContent = name === 'new' ? 'New capture' : name === 'exports' ? 'Exports' : name === 'settings' ? 'Settings' : 'Ready';
+      $('#activity-detail').textContent = 'Standalone prototype · no live capture';
+    }
+
+    $$('.nav button').forEach((button) => button.addEventListener('click', () => showView(button.dataset.view)));
+    $$('[data-go]').forEach((button) => button.addEventListener('click', () => showView(button.dataset.go)));
+
+    $('#inspect-button').addEventListener('click', () => {
+      const url = $('#url').value.trim();
+      if (!/^https?:\/\//i.test(url)) {
+        $('#activity-title').textContent = 'Invalid URL';
+        $('#activity-detail').textContent = 'Use an absolute http:// or https:// URL.';
+        return;
+      }
+      $('#inspection-title').textContent = $('#project').value.trim() || 'Website inspection';
+      $('#inspection-url').textContent = url;
+      $('#inspection-panel').classList.remove('hidden');
+      $('#activity-title').textContent = 'Inspection ready · demo';
+      $('#activity-detail').textContent = 'Demo structural report · not a live inspection';
+      $('#context-title').textContent = 'Inspection summary';
+      $('#context-body').innerHTML = '<p><strong>Demo report ready.</strong></p><ul><li>9 section/footer stops</li><li>Fonts loaded</li><li>2 images need review</li></ul>';
+    });
+
+    $('#setup-button').addEventListener('click', () => {
+      $('#setup-panel').classList.remove('hidden');
+      $('#setup-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('#mode').addEventListener('change', () => {
+      const descriptions = {
+        'Full-page cinematic scroll': 'A scripted scroll through the page with explicit waits and section framing.',
+        'Selected sections': 'Capture only the sections selected in the ordered browser-action list.',
+        'Single section': 'Frame one website section for a focused still or short capture.',
+        'Hero only': 'Capture the opening composition without a full-page scroll.',
+        'Interaction sequence': 'Declare hovers, taps, clicks, and waits in order.',
+        'Full-screen page capture': 'Preserve the source viewport proportions instead of forcing a social crop.',
+        'Full-page still capture': 'Capture a long page and slice it without silently reducing readability.'
+      };
+      $('#mode-description').textContent = descriptions[$('#mode').value];
+    });
+    $('#preview-button').addEventListener('click', () => {
+      $('#preview-panel').classList.remove('hidden');
+      $('#preview-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#activity-title').textContent = 'Preview ready · demo';
+      $('#activity-detail').textContent = 'Real crop preview is required in production';
+    });
+    $('#safe-zones').addEventListener('change', (event) => $('#preview-canvas').classList.toggle('show-safe-zones', event.target.checked));
+    $('#run-button').addEventListener('click', () => {
+      clearInterval(demoTimer);
+      demoStage = 0;
+      $('#results-panel').classList.add('hidden');
+      $('#run-button').classList.add('hidden');
+      $('#cancel-button').classList.remove('hidden');
+      $('#preview-panel').classList.remove('hidden');
+      const stages = ['Inspecting', 'Preparing', 'Capturing', 'Encoding', 'Validating'];
+      $('#activity-title').textContent = stages[0] + ' · demo';
+      $('#activity-detail').textContent = 'Demo stage 1 of 5 · no real capture';
+      $('#context-title').textContent = 'Capture activity';
+      $('#context-body').innerHTML = '<p><strong>Demo capture in progress.</strong></p><p class="muted">Stages are labelled and no percentage is invented.</p>';
+      demoTimer = setInterval(() => {
+        demoStage += 1;
+        if (demoStage >= stages.length) {
+          clearInterval(demoTimer);
+          $('#cancel-button').classList.add('hidden');
+          $('#run-button').classList.remove('hidden');
+          $('#results-panel').classList.remove('hidden');
+          $('#activity-title').textContent = 'Completed with warnings · demo';
+          $('#activity-detail').textContent = 'Prototype result · phone and upload review pending';
+          $('#context-body').innerHTML = '<p class="success"><strong>Demo validation passed.</strong></p><p class="warning">Physical-phone and Instagram review pending.</p>';
+          return;
+        }
+        $('#activity-title').textContent = stages[demoStage] + ' · demo';
+        $('#activity-detail').textContent = `Demo stage ${demoStage + 1} of ${stages.length} · no real capture`;
+      }, 900);
+    });
+    $('#cancel-button').addEventListener('click', () => {
+      clearInterval(demoTimer);
+      $('#cancel-button').classList.add('hidden');
+      $('#run-button').classList.remove('hidden');
+      $('#activity-title').textContent = 'Cancelled · partial demo output';
+      $('#activity-detail').textContent = 'Partial output is not a final export';
+    });
+    $('#another-button').addEventListener('click', () => {
+      ['inspection-panel', 'setup-panel', 'preview-panel', 'results-panel'].forEach((id) => $(`#${id}`).classList.add('hidden'));
+      $('#run-button').classList.remove('hidden');
+      $('#cancel-button').classList.add('hidden');
+      showView('new');
+    });
+    $('#export-search').addEventListener('input', (event) => {
+      const query = event.target.value.toLowerCase();
+      $$('.export-row').forEach((row) => row.classList.toggle('hidden', !row.dataset.search.includes(query)));
+    });
+    $('#save-settings').addEventListener('click', () => {
+      $('#settings-status').textContent = 'Saved to this demo only · no file was written';
+      $('#activity-title').textContent = 'Demo settings saved';
+      $('#activity-detail').textContent = 'No production configuration was changed';
+    });
+  </script>
+</body>
+</html>

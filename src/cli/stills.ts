@@ -1,0 +1,243 @@
+import { randomUUID } from 'node:crypto';
+import { access, copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { CaptureController } from '../capture/controller.js';
+import { writeFailureReport } from './failure-report.js';
+import { createImageContactSheet, convertStill, exportCarouselSlide, sliceFullPage, stitchFullPageTiles, stillExtension } from '../export/stills.js';
+import { probeImage } from '../export/ffmpeg.js';
+import { getOutputProfile } from '../shared/config.js';
+import { AppError } from '../shared/errors.js';
+import type {
+  CaptureScript,
+  OutputProfile,
+  ProfileName,
+  StillCaptureResult,
+  StillExportManifest,
+  StillImageFormat,
+  StillManifestOutput,
+  StillTile,
+  ValidationResult,
+} from '../shared/types.js';
+import { validateImage } from '../validation/validate.js';
+
+interface StillCaptureCliOptions {
+  scriptPath: string;
+  script: CaptureScript;
+  outPath: string;
+  profileName: Exclude<ProfileName, 'instagram-reel'>;
+  overwrite?: boolean;
+}
+
+interface ValidationInput {
+  file: string;
+  profile: OutputProfile;
+  dimensions?: { width: number; height: number };
+  format: StillImageFormat;
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hostname(url: string): string {
+  return new URL(url).hostname.replace(/[^a-z0-9.-]/gi, '-');
+}
+
+function outputFormat(profile: OutputProfile, configured?: StillImageFormat): StillImageFormat {
+  return configured ?? (profile.format === 'mp4' ? 'png' : profile.format);
+}
+
+async function manifestOutput(file: string, id: string, kind: StillManifestOutput['kind'], extra: Partial<StillManifestOutput> = {}): Promise<StillManifestOutput> {
+  const [probe, fileStat] = await Promise.all([probeImage(file), stat(file)]);
+  return { id, kind, file, width: probe.width, height: probe.height, format: probe.format, bytes: fileStat.size, ...extra };
+}
+
+export async function runStillCapture(options: StillCaptureCliOptions): Promise<void> {
+  const { script, scriptPath, profileName, overwrite = false } = options;
+  const profile = getOutputProfile(profileName);
+  const stills = script.stills;
+  if (!stills) throw new AppError('invalid_script', 'The selected still profile requires a stills configuration in the capture script.');
+  const slides = stills.slides ?? [];
+  if (profileName === 'instagram-carousel' && slides.length === 0) {
+    throw new AppError('invalid_script', 'Instagram Carousel requires at least one stills.slides entry.');
+  }
+  if (profileName === 'full-screen' && slides.length === 0 && !stills.fullPage) {
+    throw new AppError('invalid_script', 'Full-screen capture requires stills.slides or stills.fullPage.');
+  }
+
+  const outputDirectory = resolve(options.outPath);
+  const manifestPath = join(outputDirectory, 'manifest.json');
+  const contactSheetPath = join(outputDirectory, 'contact-sheet.jpg');
+  if (!overwrite && (await exists(manifestPath) || await exists(contactSheetPath) || await exists(join(outputDirectory, 'capture-report.json')))) {
+    throw new AppError('invalid_script', `Output already exists: ${outputDirectory}`, 'Choose another output directory or pass --overwrite explicitly.');
+  }
+  const slideDirectory = join(outputDirectory, profileName === 'instagram-carousel' ? 'carousel' : 'full-screen');
+  const fullPageTileDirectory = join(outputDirectory, 'full-page', 'tiles');
+  const plannedFiles = slides.map((slide, index) => join(
+    slideDirectory,
+    `slide-${String(index + 1).padStart(3, '0')}.${stillExtension(outputFormat(profile, slide.format))}`,
+  ));
+  if (profileName === 'full-screen' && stills.fullPage) {
+    plannedFiles.push(join(outputDirectory, 'full-page', `full-page.${stillExtension(outputFormat(profile, stills.fullPage.format))}`));
+  }
+  if (!overwrite) {
+    for (const file of plannedFiles) {
+      if (await exists(file)) throw new AppError('invalid_script', `Output already exists: ${file}`, 'Choose another output directory or pass --overwrite explicitly.');
+    }
+    if (profileName === 'full-screen' && stills.fullPage && await exists(fullPageTileDirectory)) {
+      throw new AppError('invalid_script', `Output already exists: ${fullPageTileDirectory}`, 'Choose another output directory or pass --overwrite explicitly.');
+    }
+  }
+  await mkdir(outputDirectory, { recursive: true });
+
+  const captureScript: CaptureScript = profileName === 'instagram-carousel' && stills.fullPage
+    ? { ...script, stills: { slides: stills.slides, ...(stills.hideSelectors ? { hideSelectors: stills.hideSelectors } : {}) } }
+    : script;
+  const runId = randomUUID();
+  const rawDirectory = join(outputDirectory, '.tmp', runId, 'raw');
+  const abortController = new AbortController();
+  const cancel = () => abortController.abort();
+  process.once('SIGINT', cancel);
+  process.once('SIGTERM', cancel);
+  let capture: StillCaptureResult;
+  try {
+    capture = await new CaptureController(captureScript, { framesDirectory: rawDirectory }).runStill(abortController.signal);
+  } catch (error) {
+    try {
+      await writeFailureReport({ outputDirectory, rawDirectory, runId, script, scriptPath, profile, error });
+    } catch (reportError) {
+      console.error(`Could not write failure report: ${reportError instanceof Error ? reportError.message : String(reportError)}`);
+    }
+    throw error;
+  } finally {
+    process.off('SIGINT', cancel);
+    process.off('SIGTERM', cancel);
+  }
+
+  const outputs: StillManifestOutput[] = [];
+  const validationInputs: ValidationInput[] = [];
+  const contactInputs: string[] = [];
+  const orderedCaptures = [...capture.outputs].sort((left, right) => {
+    if (left.kind === right.kind) return 0;
+    return left.kind === 'slide' ? -1 : 1;
+  });
+  for (const captured of orderedCaptures) {
+    if (captured.kind === 'slide') {
+      if (!captured.file) throw new AppError('frame_capture_failed', `Slide ${captured.id} has no captured image path.`);
+      const slideIndex = slides.findIndex((slide) => slide.id === captured.id);
+      if (slideIndex < 0) throw new AppError('invalid_script', `Captured still references unknown slide: ${captured.id}`);
+      const slide = slides[slideIndex];
+      const format = outputFormat(profile, slide.format);
+      const file = join(slideDirectory, `slide-${String(slideIndex + 1).padStart(3, '0')}.${stillExtension(format)}`);
+      if (profileName === 'instagram-carousel') {
+        await exportCarouselSlide(captured.file, file, profile, slide.focal, format);
+      } else {
+        await convertStill(captured.file, file, format);
+      }
+      outputs.push(await manifestOutput(file, slide.id, 'slide', {
+        stepId: captured.stepId,
+        ...(captured.selector ? { selector: captured.selector } : {}),
+        ...(captured.focal ? { focal: captured.focal } : {}),
+      }));
+      validationInputs.push({
+        file,
+        profile,
+        ...(profileName === 'instagram-carousel' ? { dimensions: { width: profile.width, height: profile.height } } : {}),
+        format,
+      });
+      contactInputs.push(file);
+      continue;
+    }
+
+    if (profileName === 'instagram-carousel' || !stills.fullPage) continue;
+    const fullPage = stills.fullPage;
+    const format = outputFormat(profile, fullPage.format);
+    const fullPageFile = join(outputDirectory, 'full-page', `full-page.${stillExtension(format)}`);
+    let rawFullPageFile = captured.file;
+    const preservedTiles: StillTile[] = [];
+    if (captured.tileCapture) {
+      if (overwrite) await rm(fullPageTileDirectory, { recursive: true, force: true });
+      await mkdir(fullPageTileDirectory, { recursive: true });
+      for (const [index, tile] of captured.tileCapture.tiles.entries()) {
+        const file = join(fullPageTileDirectory, `tile-${String(index + 1).padStart(3, '0')}.png`);
+        if (!overwrite && await exists(file)) {
+          throw new AppError('invalid_script', `Output already exists: ${file}`, 'Choose another output directory or pass --overwrite explicitly.');
+        }
+        await copyFile(tile.file, file);
+        preservedTiles.push({ file, top: tile.top });
+        tile.file = file;
+      }
+      rawFullPageFile = join(rawDirectory, 'full-page-stitched.png');
+      await stitchFullPageTiles(captured, rawFullPageFile, 'png');
+    }
+    if (!rawFullPageFile) throw new AppError('frame_capture_failed', 'Full-page capture produced neither an image nor tile metadata.');
+    await convertStill(rawFullPageFile, fullPageFile, format);
+    outputs.push(await manifestOutput(fullPageFile, 'full-page', 'full-page', {
+      stepId: captured.stepId,
+      method: captured.tileCapture ? 'viewport-tiles' : 'browser-full-page',
+      ...(fullPage.settleMs !== undefined ? { settleMs: fullPage.settleMs } : {}),
+      ...(captured.tileCapture ? { tileCount: captured.tileCapture.tiles.length, tileOverlapCss: captured.tileCapture.overlap } : {}),
+      ...(preservedTiles.length > 0 ? { tiles: preservedTiles } : {}),
+    }));
+    validationInputs.push({ file: fullPageFile, profile, format });
+    contactInputs.push(fullPageFile);
+    const sliceHeight = fullPage.sliceHeight ?? Math.max(1, Math.round(script.viewport.height * script.viewport.deviceScaleFactor));
+    const slices = await sliceFullPage(rawFullPageFile, join(outputDirectory, 'full-page'), {
+      sliceHeight,
+      ...(fullPage.overlap !== undefined ? { overlap: fullPage.overlap } : {}),
+      format,
+      overwrite,
+    });
+    for (const slice of slices) {
+      outputs.push(await manifestOutput(slice.file, `full-page-slice-${String(slice.index).padStart(3, '0')}`, 'slice', {
+        slice: { index: slice.index, top: slice.top, height: slice.height, overlap: slice.overlap },
+      }));
+      validationInputs.push({ file: slice.file, profile, format });
+      contactInputs.push(slice.file);
+    }
+  }
+
+  if (outputs.length === 0 || contactInputs.length === 0) {
+    throw new AppError('frame_capture_failed', 'No still outputs were produced.', 'Check the stills configuration and capture report.');
+  }
+  await createImageContactSheet(contactInputs, contactSheetPath);
+  const validations: ValidationResult[] = await Promise.all(validationInputs.map((input) => validateImage(input.file, {
+    profile: input.profile,
+    ...(input.dimensions ? { dimensions: input.dimensions } : {}),
+    format: input.format,
+  })));
+  validations.push(await validateImage(contactSheetPath, { profile, format: 'jpeg' }));
+  const warnings = [...capture.warnings, ...validations.flatMap((result) => result.warnings)];
+  const valid = validations.every((result) => result.valid);
+  const status = !valid ? 'failed' : warnings.length > 0 ? 'completed_with_warnings' : 'completed';
+  const manifest: StillExportManifest = {
+    project: hostname(script.url),
+    runId,
+    status,
+    sourceUrl: script.url,
+    finalUrl: capture.finalUrl,
+    captureScript: scriptPath,
+    captureMethod: 'VirtualClockSource',
+    createdAt: new Date().toISOString(),
+    browser: capture.browser,
+    viewport: script.viewport,
+    profile,
+    ...(capture.hiddenSelectors ? { hiddenSelectors: capture.hiddenSelectors } : {}),
+    outputs,
+    validation: validations,
+    warnings,
+  };
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  await writeFile(join(outputDirectory, 'capture-report.json'), `${JSON.stringify({ runId, status, capture, validation: validations, warnings }, null, 2)}\n`, 'utf8');
+  if (valid) await rm(join(outputDirectory, '.tmp', runId), { recursive: true, force: true });
+  console.log(status === 'failed' ? `Still capture failed validation: ${outputDirectory}` : status === 'completed_with_warnings' ? `Still capture complete with warnings: ${outputDirectory}` : `Still capture complete: ${outputDirectory}`);
+  console.log(`Outputs: ${outputs.length}`);
+  console.log(`Contact sheet: ${contactSheetPath}`);
+  console.log(`Manifest: ${manifestPath}`);
+  if (!valid) process.exitCode = 1;
+}

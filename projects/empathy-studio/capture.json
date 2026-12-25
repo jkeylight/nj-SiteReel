@@ -1,0 +1,40 @@
+{
+  "url": "https://empathy-studio.vercel.app/",
+  "viewport": {
+    "width": 360,
+    "height": 640,
+    "deviceScaleFactor": 3,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "fps": 30,
+  "steps": [
+    { "id": "settle", "wait": 1000, "reason": "allow the first meaningful frame to settle" },
+    { "id": "scroll-philosophy", "scrollTo": "section:has-text(\"Design that makes\")", "duration": 3000, "easing": "easeInOut" },
+    { "id": "hold-philosophy", "wait": 800 },
+    { "id": "scroll-showcase", "scrollTo": "section:has-text(\"Featured work\")", "duration": 3000, "easing": "easeInOut" },
+    { "id": "hold-showcase", "wait": 800 },
+    { "id": "scroll-contact", "scrollTo": "section:has-text(\"Got a vision\")", "duration": 3000, "easing": "easeInOut" },
+    { "id": "hold-end", "wait": 1500 }
+  ],
+  "cover": {
+    "atStep": "scroll-showcase",
+    "output": "./captures/covers/empathy-cover.jpg"
+  },
+  "stills": {
+    "slides": [
+      { "id": "opening", "atStep": "settle", "focal": "bottom" },
+      { "id": "philosophy", "atStep": "hold-philosophy", "selector": "section:has-text(\"Design that makes\")", "focal": { "x": 0.5, "y": 0.16 } },
+      { "id": "showcase", "atStep": "hold-showcase", "selector": "section:has-text(\"Featured work\")", "focal": "top" },
+      { "id": "contact", "atStep": "hold-end", "selector": "section:has-text(\"Got a vision\")", "focal": "top" }
+    ],
+    "fullPage": { "atStep": "hold-end", "sliceHeight": 1920, "overlap": 120, "settleMs": 2500 },
+    "hideSelectors": [
+      "nav",
+      ".cursor-dot",
+      ".cursor-ring",
+      ".curtain",
+      "button[aria-label=\"Back to top\"]"
+    ]
+  }
+}

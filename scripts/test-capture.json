@@ -1,0 +1,20 @@
+{
+  "url": "https://empathy-studio.vercel.app/",
+  "viewport": {
+    "width": 360,
+    "height": 640,
+    "deviceScaleFactor": 3,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "fps": 30,
+  "steps": [
+    { "id": "settle", "wait": 500 },
+    { "id": "scroll-philosophy", "scrollTo": "section:has-text(\"Design that makes\")", "duration": 1000, "easing": "easeInOut" },
+    { "id": "hold", "wait": 500 }
+  ],
+  "cover": {
+    "atStep": "scroll-philosophy",
+    "output": "../out/test-cover.jpg"
+  }
+}

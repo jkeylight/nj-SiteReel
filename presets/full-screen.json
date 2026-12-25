@@ -1,0 +1,11 @@
+{
+  "name": "full-screen",
+  "width": 360,
+  "height": 640,
+  "fps": 30,
+  "format": "png",
+  "sliceHeight": 1920,
+  "overlap": 0,
+  "preserveOriginalTiles": true,
+  "contactSheet": true
+}
